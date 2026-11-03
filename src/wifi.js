@@ -67,7 +67,7 @@ function solveOnce(L, rnd) {
   const cab = new Uint8Array(N), rp = new Uint8Array(N);
   T.forEach((c) => (cab[c] = 1)); rep.forEach((c) => (rp[c] = 1));
   if (!evaluate(L, cab, rp).powered.every(Boolean)) return null;
-  return T.size + REP_COST * rep.size;
+  return { cost: T.size + REP_COST * rep.size, cab, rep: rp };
 }
 
 const levelCache = {};
@@ -96,10 +96,17 @@ function buildLevel(level) {
     guard = 0;
     while (obst.size < nObs && guard++ < 500) { const c = Math.floor(rnd() * N); if (!used.has(c)) { obst.add(c); used.add(c); } }
     const L = { n, R, router, houses, houseSet: new Set(houses), obst, nb: Array.from({ length: N }, (_, i) => nbs(i, n)), level };
-    let par = INF;
-    for (let k = 0; k < 28; k++) { const c = solveOnce(L, rng(level * 31 + attempt * 977 + k * 131)); if (c !== null && c < par) par = c; }
+    let par = INF, bestSol = null;
+    for (let k = 0; k < 80; k++) {
+      const res = solveOnce(L, rng(level * 31 + attempt * 977 + k * 131));
+      if (res !== null && res.cost < par) {
+        par = res.cost;
+        bestSol = res;
+      }
+    }
     if (par === INF) continue;
     L.par = par;
+    L.solution = bestSol;
     return (levelCache[level] = L);
   }
   throw new Error('level generation failed');
@@ -297,7 +304,7 @@ function loop(now) { raf = requestAnimationFrame(loop); if (attached && L) draw(
 /* ---------- public ---------- */
 export function attach(els, callbacks) {
   cv = els.canvas; g = cv.getContext('2d'); cbs = callbacks || {};
-  hud = { level: els.level, cost: els.cost, par: els.par, range: els.range, conn: els.conn, bar: els.bar };
+  hud = { level: els.level, cost: els.cost, par: els.par, range: els.range, conn: els.conn, bar: els.bar, toast: els.toast };
   attached = true;
   if (!L) loadLevel(Math.min(level, unlocked()));
   updateHud();
@@ -306,4 +313,19 @@ export function attach(els, callbacks) {
   if (!raf) raf = requestAnimationFrame(loop);
 }
 export function detach() { attached = false; cancelAnimationFrame(raf); raf = 0; painting = null; }
+
+function toast(msg) {
+  const el = hud.toast; if (!el) return;
+  el.textContent = msg; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+}
+
+export function applySolution() {
+  if (!L || !L.solution) return false;
+  cab = new Uint8Array(L.solution.cab);
+  rep = new Uint8Array(L.solution.rep);
+  toast(t('wfSolutionApplied'));
+  recompute(true);
+  return true;
+}
+export const getSolution = () => (L ? L.solution : null);
 export { t as _t };

@@ -27,6 +27,9 @@
   "build": {
     "appId": "com.dotori.acornstorage",
     "productName": "Dotori Acorn Storage",
+    "directories": {
+      "output": "release-pkg"
+    },
     "files": [
       "dist/**/*",
       "electron/**/*",

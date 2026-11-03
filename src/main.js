@@ -157,9 +157,11 @@ function parcelStageHTML() {
       <div id="pk-toast"></div>
       <button id="pk-pause" class="pk-pause" data-act="pk-resume" hidden><b>⏸ ${t('paused')}</b><span>${t('resume')}</span></button></div>
     <div class="pk-ctrl">
-      <button class="pk-btn" data-pk="left" aria-label="left">◀</button><button class="pk-btn" data-pk="rotate" aria-label="rotate">⟳</button>
-      <button class="pk-btn" data-pk="down" aria-label="down">▼</button><button class="pk-btn" data-pk="drop" aria-label="drop">⤓</button>
-      <button class="pk-btn" data-pk="right" aria-label="right">▶</button>
+      <button class="pk-btn" data-pk="left" aria-label="left" title="좌 (Left)">◀</button>
+      <button class="pk-btn" data-pk="right" aria-label="right" title="우 (Right)">▶</button>
+      <button class="pk-btn" data-pk="down" aria-label="down" title="하 (Down)">▼</button>
+      <button class="pk-btn" data-pk="rotate" aria-label="rotate" title="회전 (Rotate)">⟳</button>
+      <button class="pk-btn" data-pk="drop" aria-label="drop" title="내리기 (Drop)">⤓</button>
     </div>
     <p class="hint" style="white-space:pre-line">${t('pkHow')}</p>
   </div></div></div>`;
@@ -196,6 +198,7 @@ function wifiStageHTML() {
     </div>
     <div class="wf-wrap">
       <canvas id="wf-canvas" width="480" height="480"></canvas>
+      <div id="wf-toast"></div>
     </div>
     <div class="wf-tools">
       <button class="wf-tool-btn ${curTool === 'cable' ? 'on' : ''}" data-act="wf-tool" data-tool="cable">
@@ -206,6 +209,9 @@ function wifiStageHTML() {
       </button>
       <button class="wf-tool-btn ${curTool === 'erase' ? 'on' : ''}" data-act="wf-tool" data-tool="erase">
         <span>🧹</span><small>${t('wfErase')}</small>
+      </button>
+      <button class="wf-tool-btn wf-solution-btn" data-act="wf-solution" id="btn-wf-solution" title="${t('wfShowSolution')}">
+        <span>💡</span><small>${t('wfShowSolution')}</small>
       </button>
     </div>
     <p class="hint" style="white-space:pre-line">${t('wfHow')}</p>
@@ -533,7 +539,7 @@ function render() {
     DBH.detach();
     DWE.detach();
     const $ = (id) => document.getElementById(id);
-    WF.attach({ canvas: $('wf-canvas'), level: $('wf-level'), cost: $('wf-cost'), par: $('wf-par'), range: $('wf-range'), conn: $('wf-conn') }, { onWin: wfWin });
+    WF.attach({ canvas: $('wf-canvas'), level: $('wf-level'), cost: $('wf-cost'), par: $('wf-par'), range: $('wf-range'), conn: $('wf-conn'), toast: $('wf-toast') }, { onWin: wfWin });
   } else if (S.game === 'filesort') {
     PK.detach();
     WF.detach();
@@ -613,6 +619,7 @@ document.addEventListener('click', (e) => {
     case 'pk-sound': PK.toggleMute(); break;
     case 'pk-resume': PK.togglePause(); return;
     case 'wf-tool': WF.setTool(el.dataset.tool); break;
+    case 'wf-solution': WF.applySolution(); break;
     case 'wf-level': WF.loadLevel(Number(el.dataset.lv)); break;
     case 'wf-next':
       S.modal = null;

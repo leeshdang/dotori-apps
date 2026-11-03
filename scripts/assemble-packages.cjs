@@ -39,18 +39,24 @@ try {
 }
 
 console.log('--- 2. Copying Windows Executable ---');
-const winExe = path.join(distDir, 'Dotori-AcornStorage-win-x64.exe');
-if (fs.existsSync(winExe)) {
+const possibleExes = [
+  path.join(rootDir, 'release-pkg', 'Dotori-AcornStorage-win-x64.exe'),
+  path.join(distDir, 'Dotori-AcornStorage-win-x64.exe')
+];
+const winExe = possibleExes.find(p => fs.existsSync(p));
+if (winExe) {
   const destExe = path.join(targetPkgDir, 'Dotori-AcornStorage-win-x64.exe');
   fs.copyFileSync(winExe, destExe);
   console.log(`Copied Windows Installer -> ${destExe} (${fs.statSync(destExe).size} bytes)`);
 } else {
-  console.warn(`Windows Installer not found at ${winExe}`);
+  console.warn(`Windows Installer not found!`);
 }
 
 console.log('--- 3. Copying Windows Portable Zip ---');
-// electron-builder win zip output is typically Dotori-AcornStorage-win-x64.zip or Dotori Acorn Storage 1.0.0.zip or Dotori-AcornStorage-portable.zip
 const possibleZips = [
+  path.join(rootDir, 'release-pkg', 'Dotori-AcornStorage-portable.zip'),
+  path.join(rootDir, 'release-pkg', 'Dotori Acorn Storage-1.0.0-win.zip'),
+  path.join(rootDir, 'release-pkg', 'Dotori-AcornStorage-win-x64.zip'),
   path.join(distDir, 'Dotori-AcornStorage-portable.zip'),
   path.join(distDir, 'Dotori Acorn Storage-1.0.0-win.zip'),
   path.join(distDir, 'Dotori-AcornStorage-win-x64.zip'),
@@ -58,10 +64,12 @@ const possibleZips = [
 ];
 let foundZip = possibleZips.find(p => fs.existsSync(p));
 if (!foundZip) {
-  // Check any zip in dist
-  const distFiles = fs.readdirSync(distDir);
-  const anyZip = distFiles.find(f => f.endsWith('.zip') && !f.includes('web'));
-  if (anyZip) foundZip = path.join(distDir, anyZip);
+  for (const dir of [path.join(rootDir, 'release-pkg'), distDir]) {
+    if (fs.existsSync(dir)) {
+      const anyZip = fs.readdirSync(dir).find(f => f.endsWith('.zip') && !f.includes('web'));
+      if (anyZip) { foundZip = path.join(dir, anyZip); break; }
+    }
+  }
 }
 if (foundZip) {
   const destZip = path.join(targetPkgDir, 'Dotori-AcornStorage-portable.zip');
