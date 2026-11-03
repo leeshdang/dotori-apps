@@ -40,3 +40,4 @@ console.log('Han in check after Han moves soldier?', isKingInCheck(b, 'han'));
 // Or Cho Front Cannon at (3, 0) jumps over (3, 2) to (3, 4) again!
 // When Front Cannon returns to (3, 4): with Soldier at (1, 3), inside palace:
 // From (3, 3) or (2, 3), diagonal line into (0, 5)!
+

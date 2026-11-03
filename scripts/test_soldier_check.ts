@@ -15,3 +15,4 @@ b[2][4] = p('cho', 'soldier', 'c-s-center');
 
 console.log('Attacks of Cho soldier at (2, 4):', getPseudoLegalMoves(b, 2, 4));
 console.log('Is Han king at (1, 4) in check?', isKingInCheck(b, 'han'));
+
