@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Dotori Capture</string>
+    <string name="title_activity_main">Dotori Capture</string>
+    <string name="package_name">com.dotori.capture</string>
+    <string name="custom_url_scheme">com.dotori.capture</string>
+</resources>

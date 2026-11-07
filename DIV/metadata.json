@@ -1,0 +1,6 @@
+{
+  "name": "Dotori Image Viewer",
+  "description": "누구나 설치 없이 바로 쓰는 Windows 스타일의 초고속 이미지 뷰어, 편집기 및 슬라이드쇼",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

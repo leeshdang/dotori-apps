@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>DotoriImageViewer</AssemblyName>
+    <RootNamespace>DotoriView</RootNamespace>
+    
+    <!-- 하드웨어 가속 및 속도 최적화 -->
+    <TieredCompilation>true</TieredCompilation>
+    <TieredCompilationQuickJit>true</TieredCompilationQuickJit>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <HighDpiMode>PerMonitorV2</HighDpiMode>
+
+    <!-- 단일 파일 배포 시 WPF 네이티브 DLL(wpfgfx, PresentationNative 등)을 EXE에 포함/자동 추출 -->
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
+    <EnableCompressionInSingleFile>false</EnableCompressionInSingleFile>
+
+    <!-- 아이콘이 존재할 때만 자동 포함 (빌드 누락 에러 원천 방지) -->
+    <ApplicationIcon Condition="Exists('Assets\AppIcon.ico')">Assets\AppIcon.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup Condition="Exists('Assets\AppIcon.ico')">
+    <Resource Include="Assets\AppIcon.ico" />
+  </ItemGroup>
+
+  <!-- 외부 NuGet 패키지 의존성 0개: 순수 BCL(기본 클래스 라이브러리)로만 동작하여 오프라인/복원 에러가 일절 없습니다 -->
+  <ItemGroup>
+    <Folder Include="Assets\" />
+    <Folder Include="ViewModels\" />
+    <Folder Include="Services\" />
+  </ItemGroup>
+
+</Project>

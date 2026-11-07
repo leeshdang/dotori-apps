@@ -1,0 +1,84 @@
+{
+  "name": "dotori-clip-board",
+  "productName": "Dotori Clip Board",
+  "version": "1.0.0",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "version:update": "node scripts/update-version.cjs",
+    "dev": "npm run version:update && vite",
+    "build": "npm run version:update && tsc && vite build",
+    "preview": "vite preview",
+    "electron:dev": "npm run version:update && concurrently \"vite\" \"node scripts/wait-and-launch-electron.cjs\"",
+    "build:electron": "npm run build && node scripts/build_win_webview2.cjs",
+    "build:win": "npm run build && node scripts/build_win_webview2.cjs",
+    "dist:win": "npm run build && node scripts/build_win_webview2.cjs",
+    "electron:build:win": "npm run build && node scripts/build_win_webview2.cjs",
+    "dist": "npm run build && node scripts/build_win_webview2.cjs",
+    "electron:build": "npm run build && node scripts/build_win_webview2.cjs",
+    "pack": "npm run build && node scripts/build_win_webview2.cjs",
+    "package": "npm run build && node scripts/build_win_webview2.cjs",
+    "release": "npm run build && node scripts/build_win_webview2.cjs",
+    "win": "npm run build && node scripts/build_win_webview2.cjs"
+  },
+  "dependencies": {
+    "lucide-react": "^1.16.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.10",
+    "@types/react": "^19.0.10",
+    "@types/react-dom": "^19.0.4",
+    "@vitejs/plugin-react": "^4.3.4",
+    "autoprefixer": "^10.4.21",
+    "concurrently": "^9.1.2",
+    "cross-env": "^7.0.3",
+    "electron": "^35.0.0",
+    "electron-builder": "^25.1.8",
+    "postcss": "^8.5.3",
+    "tailwindcss": "^3.4.17",
+    "typescript": "^5.8.2",
+    "vite": "^6.2.1"
+  },
+  "build": {
+    "appId": "com.dotori.clipboard",
+    "productName": "Dotori Clip Board",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "build/icon.png",
+      "build/icon.ico"
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "installerLanguages": [
+        "ko_KR",
+        "en_US",
+        "ja_JP",
+        "zh_CN"
+      ],
+      "artifactName": "Dotori-ClipBoard-win-x64.exe",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "multiLanguageInstaller": true,
+      "displayLanguageSelector": true,
+      "include": "build/installer.nsh"
+    },
+    "afterPack": "D:/packing/wrap-no-sandbox.cjs",
+    "beforeBuild": "scripts/electron_builder_guard.cjs",
+    "beforePack": "scripts/electron_builder_guard.cjs"
+  },
+  "type": "module",
+  "license": "Apache-2.0"
+}

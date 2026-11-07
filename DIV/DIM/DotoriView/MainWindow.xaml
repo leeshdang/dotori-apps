@@ -1,0 +1,532 @@
+﻿<Window x:Class="DotoriView.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="clr-namespace:DotoriView.ViewModels"
+        mc:Ignorable="d"
+        Title="Dotori Image Viewer - 도토리 이미지 뷰어"
+        Height="820" Width="1280"
+        Background="{StaticResource FluentBgBrush}"
+        WindowStartupLocation="CenterScreen"
+        AllowDrop="True"
+        Drop="Window_Drop"
+        KeyDown="Window_KeyDown">
+
+    <Window.DataContext>
+        <vm:MainViewModel x:Name="ViewModel"/>
+    </Window.DataContext>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="38" x:Name="RowTitleBar"/>   <!-- 상단 타이틀바 (TitleBar) -->
+            <RowDefinition Height="42" x:Name="RowToolbar"/>    <!-- 메인 3구역 툴바 (Toolbar) -->
+            <RowDefinition Height="*"/>                         <!-- 이미지 뷰포트 (Direct3D GPU 가속) -->
+            <RowDefinition Height="Auto" x:Name="RowFilmstrip"/><!-- 썸네일 스트립 (Filmstrip) -->
+            <RowDefinition Height="28" x:Name="RowStatusBar"/>  <!-- 상태 표시줄 (StatusBar) -->
+        </Grid.RowDefinitions>
+
+        <!-- 1. 상단 타이틀바: 앱 아이콘, 이름, 파일명, 줌 비율, 우측 빠른 도구 (전체화면 모드 시 완전 숨김) -->
+        <Border Grid.Row="0" x:Name="TitleBarBorder" Background="#171717" BorderBrush="{StaticResource FluentBorderBrush}" BorderThickness="0,0,0,1" Padding="12,0">
+            <DockPanel LastChildFill="True">
+                <!-- 우측 빠른 액션: 슬라이드쇼, 전체화면 토글 -->
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource FluentToolbarButtonStyle}" Command="{Binding ToggleSlideshowCommand}" ToolTip="{Binding SlideshowTooltipText, FallbackValue='슬라이드쇼 (F5)'}">
+                        <StackPanel Orientation="Horizontal">
+                            <Viewbox Width="12" Height="12" Margin="0,0,5,0">
+                                <Canvas Width="24" Height="24">
+                                    <Path Data="M5 3l14 9-14 9V3z" Fill="{Binding SlideshowColor, FallbackValue='#10B981'}"/>
+                                </Canvas>
+                            </Viewbox>
+                            <TextBlock Text="{Binding SlideshowButtonText, FallbackValue='슬라이드쇼'}" FontSize="11" Foreground="#D4D4D4"/>
+                        </StackPanel>
+                    </Button>
+
+                    <Button Style="{StaticResource FluentToolbarButtonStyle}" Click="Fullscreen_Click" ToolTip="전체화면 전환 (F 또는 F11)" Margin="4,0,0,0">
+                        <StackPanel Orientation="Horizontal">
+                            <Viewbox Width="12" Height="12" Margin="0,0,5,0">
+                                <Canvas Width="24" Height="24">
+                                    <Path Data="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"
+                                          Stroke="#60A5FA" StrokeThickness="2" StrokeStartLineCap="Round" StrokeLineJoin="Round"/>
+                                </Canvas>
+                            </Viewbox>
+                            <TextBlock Text="전체화면" FontSize="11" Foreground="#60A5FA"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+
+                <!-- 좌측: 도토리 앱 아이콘 + 타이틀 + 파일명 + 줌 배율 -->
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <!-- 도토리 메인 메뉴 버튼 (클릭 시 탐색기, 편집, 보기, About 드롭다운 메뉴 및 우측 서브메뉴 표시) -->
+                    <Menu Background="Transparent" VerticalAlignment="Center" Margin="0,0,6,0">
+                        <MenuItem Padding="2" ToolTip="도토리 메뉴 (탐색기, 편집, 보기, About)">
+                            <MenuItem.Header>
+                                <Border Width="22" Height="22" CornerRadius="5" ClipToBounds="True" BorderBrush="#374151" BorderThickness="1" Cursor="Hand">
+                                    <Viewbox Width="22" Height="22">
+                                        <Canvas Width="256" Height="256">
+                                            <!-- Background Squircle -->
+                                            <Rectangle Width="256" Height="256" RadiusX="54" RadiusY="54">
+                                                <Rectangle.Fill>
+                                                    <RadialGradientBrush Center="0.5,0.3" GradientOrigin="0.5,0.3" RadiusX="0.7" RadiusY="0.7">
+                                                        <GradientStop Color="#2A2E39" Offset="0.0"/>
+                                                        <GradientStop Color="#12141A" Offset="1.0"/>
+                                                    </RadialGradientBrush>
+                                                </Rectangle.Fill>
+                                            </Rectangle>
+
+                                            <!-- Stem 꼭지 -->
+                                            <Path Data="M 124 38 C 122 24, 134 18, 144 20 C 141 26, 134 32, 132 40 Z">
+                                                <Path.Fill>
+                                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                                        <GradientStop Color="#5B2E15" Offset="0.0"/>
+                                                        <GradientStop Color="#3B1C0B" Offset="1.0"/>
+                                                    </LinearGradientBrush>
+                                                </Path.Fill>
+                                            </Path>
+
+                                            <!-- Acorn Cap 깍지 / 모자 -->
+                                            <Path Data="M 62 84 C 62 60, 90 48, 128 48 C 166 48, 194 60, 194 84 C 194 92, 186 96, 178 96 C 168 96, 160 92, 146 94 C 136 95, 132 98, 124 98 C 116 98, 112 95, 102 94 C 88 92, 80 96, 70 96 C 63 96, 62 90, 62 84 Z"
+                                                  Stroke="#451A03" StrokeThickness="1.5">
+                                                <Path.Fill>
+                                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                        <GradientStop Color="#A16207" Offset="0.0"/>
+                                                        <GradientStop Color="#78350F" Offset="0.4"/>
+                                                        <GradientStop Color="#451A03" Offset="1.0"/>
+                                                    </LinearGradientBrush>
+                                                </Path.Fill>
+                                            </Path>
+
+                                            <!-- Cap Texture Scales -->
+                                            <Ellipse Canvas.Left="91.5" Canvas.Top="61.5" Width="9" Height="9" Fill="#B45309" Opacity="0.6"/>
+                                            <Ellipse Canvas.Left="109.5" Canvas.Top="57.5" Width="9" Height="9" Fill="#B45309" Opacity="0.6"/>
+                                            <Ellipse Canvas.Left="127.5" Canvas.Top="57.5" Width="9" Height="9" Fill="#B45309" Opacity="0.6"/>
+                                            <Ellipse Canvas.Left="145.5" Canvas.Top="61.5" Width="9" Height="9" Fill="#B45309" Opacity="0.6"/>
+                                            <Ellipse Canvas.Left="99" Canvas.Top="73" Width="10" Height="10" Fill="#B45309" Opacity="0.5"/>
+                                            <Ellipse Canvas.Left="117.5" Canvas.Top="70.5" Width="11" Height="11" Fill="#B45309" Opacity="0.5"/>
+                                            <Ellipse Canvas.Left="137" Canvas.Top="73" Width="10" Height="10" Fill="#B45309" Opacity="0.5"/>
+                                            <Ellipse Canvas.Left="156" Canvas.Top="76" Width="8" Height="8" Fill="#B45309" Opacity="0.4"/>
+                                            <Ellipse Canvas.Left="82" Canvas.Top="76" Width="8" Height="8" Fill="#B45309" Opacity="0.4"/>
+
+                                            <!-- Acorn Body 도토리 열매 몸통 -->
+                                            <Path Data="M 66 94 C 66 142, 92 208, 128 214 C 164 208, 190 142, 190 94 C 182 98, 172 97, 160 97 C 146 97, 138 98, 128 98 C 118 98, 110 97, 96 97 C 84 97, 74 98, 66 94 Z">
+                                                <Path.Fill>
+                                                    <LinearGradientBrush StartPoint="0.2,0" EndPoint="0.8,1">
+                                                        <GradientStop Color="#FBBF24" Offset="0.0"/>
+                                                        <GradientStop Color="#F59E0B" Offset="0.3"/>
+                                                        <GradientStop Color="#D97706" Offset="0.7"/>
+                                                        <GradientStop Color="#78350F" Offset="1.0"/>
+                                                    </LinearGradientBrush>
+                                                </Path.Fill>
+                                            </Path>
+
+                                            <!-- Specular Highlight Curve 도토리 광택 -->
+                                            <Path Data="M 82 108 C 76 132, 86 168, 104 186 C 96 172, 88 142, 92 118 C 94 112, 90 108, 82 108 Z" Fill="#FFFFFF" Opacity="0.32"/>
+
+                                            <!-- Stylized Letter 'I' for Image -->
+                                            <Rectangle Canvas.Left="110" Canvas.Top="116" Width="36" Height="10" RadiusX="5" RadiusY="5" Fill="#FFFFFF"/>
+                                            <Rectangle Canvas.Left="122" Canvas.Top="122" Width="12" Height="52" RadiusX="4" RadiusY="4" Fill="#FFFFFF"/>
+                                            <Rectangle Canvas.Left="110" Canvas.Top="170" Width="36" Height="10" RadiusX="5" RadiusY="5" Fill="#FFFFFF"/>
+                                            
+                                            <!-- Central Lens Dot -->
+                                            <Ellipse Canvas.Left="123.5" Canvas.Top="143.5" Width="9" Height="9" Fill="#D97706"/>
+                                            <Ellipse Canvas.Left="125.5" Canvas.Top="145.5" Width="5" Height="5" Fill="#FFFFFF"/>
+
+                                            <!-- Sparkle -->
+                                            <Path Data="M 194 62 Q 194 70 202 70 Q 194 70 194 78 Q 194 70 186 70 Q 194 70 194 62 Z" Fill="#FDE68A" Opacity="0.9"/>
+                                        </Canvas>
+                                    </Viewbox>
+                                </Border>
+                            </MenuItem.Header>
+
+                            <!-- 1. 탐색기 -->
+                            <MenuItem Header="탐색기 (파일 열기)" InputGestureText="Ctrl+O" Command="{Binding OpenFileCommand}"/>
+                            <MenuItem Header="폴더 열기" Command="{Binding OpenFolderCommand}"/>
+                            <Separator/>
+
+                            <!-- 2. 편집 (서브메뉴 펼쳐짐: 다른 이름으로 저장, 일괄 편집, 자르기, 회전, 대칭) -->
+                            <MenuItem Header="편집">
+                                <MenuItem Header="다른 이름으로 저장..." InputGestureText="Ctrl+S" Command="{Binding SaveImageCommand}"/>
+                                <Separator/>
+                                <MenuItem Header="일괄 편집하기 (다중 파일 처리)" ToolTip="선택한 여러 장의 이미지를 한 번에 변환/저장"/>
+                                <Separator/>
+                                <MenuItem Header="자르기 (Crop)" InputGestureText="C"/>
+                                <MenuItem Header="시계방향 90° 회전" InputGestureText="R" Command="{Binding RotateRightCommand}"/>
+                                <MenuItem Header="반시계방향 90° 회전" InputGestureText="L" Command="{Binding RotateLeftCommand}"/>
+                                <MenuItem Header="좌우 반전 (대칭)" InputGestureText="H" Command="{Binding FlipHCommand}"/>
+                                <MenuItem Header="상하 반전 (대칭)" InputGestureText="V" Command="{Binding FlipVCommand}"/>
+                            </MenuItem>
+
+                            <!-- 3. 보기 (서브메뉴: 보기형식, 정렬 방법 등) -->
+                            <MenuItem Header="보기">
+                                <MenuItem Header="보기 형식">
+                                    <MenuItem Header="화면에 맞추기" Command="{Binding FitToScreenCommand}" IsCheckable="True" IsChecked="True"/>
+                                    <MenuItem Header="원본 크기 100% (1:1)" Command="{Binding ResetZoomCommand}"/>
+                                </MenuItem>
+                                <MenuItem Header="정렬 방법">
+                                    <MenuItem Header="이름 오름차순 (A-Z)" IsCheckable="True" IsChecked="True"/>
+                                    <MenuItem Header="이름 내림차순 (Z-A)"/>
+                                    <MenuItem Header="최신 수정일 순"/>
+                                    <MenuItem Header="파일 크기 순"/>
+                                </MenuItem>
+                                <Separator/>
+                                <MenuItem Header="하단 섬네일 목록 토글" InputGestureText="T" Command="{Binding ToggleFilmstripCommand}"/>
+                                <MenuItem Header="슬라이드쇼" InputGestureText="F5" Command="{Binding ToggleSlideshowCommand}"/>
+                            </MenuItem>
+
+                            <Separator/>
+
+                            <!-- 마우스 우클릭 및 연결 프로그램 등록 -->
+                            <MenuItem Header="마우스 우클릭 / 연결 프로그램 등록..." Command="{Binding RegisterAssociationCommand}"/>
+
+                            <Separator/>
+
+                            <!-- Language Selector Menu -->
+                            <MenuItem Header="언어 (Language)">
+                                <MenuItem Header="🇰🇷 한국어" Tag="ko" Click="LanguageMenu_Click"/>
+                                <MenuItem Header="🇺🇸 English" Tag="en" Click="LanguageMenu_Click"/>
+                                <MenuItem Header="🇯🇵 日本語" Tag="ja" Click="LanguageMenu_Click"/>
+                                <MenuItem Header="🇨🇳 简体中文" Tag="zh" Click="LanguageMenu_Click"/>
+                            </MenuItem>
+                            <Separator/>
+                            <!-- 4. About (사이트 링크 및 버전 정보) -->
+                            <MenuItem Header="About (정보)" Command="{Binding ShowAboutCommand}"/>
+                        </MenuItem>
+                    </Menu>
+
+                    <TextBlock Text="Dotori Image Viewer" FontWeight="SemiBold" FontSize="12" Foreground="#F5F5F5" VerticalAlignment="Center"/>
+
+                    <TextBlock Text="·" Foreground="#525252" Margin="8,0" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding CurrentFileName, FallbackValue='파일을 열어주세요'}" Foreground="#D4D4D4" FontSize="12" TextTrimming="CharacterEllipsis" MaxWidth="380" VerticalAlignment="Center"/>
+
+                    <TextBlock Text="{Binding ZoomPercentageText, StringFormat='({0})', FallbackValue='(100%)'}" Foreground="#737373" FontSize="11" FontFamily="Consolas" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- 2. 메인 툴바: 샌드박스와 100% 동일한 좌/중/우 3구역 구조 및 벡터 아이콘 (전체화면 모드 시 완전 숨김) -->
+        <Border Grid.Row="1" x:Name="MainToolbar" Background="{StaticResource FluentSurfaceBrush}" BorderBrush="{StaticResource FluentBorderBrush}" BorderThickness="0,0,0,1" Padding="8,0">
+            <Grid VerticalAlignment="Center">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/> <!-- 좌측: 열기, 폴더, 이전, 카운터, 다음 -->
+                    <ColumnDefinition Width="*"/>    <!-- 중앙: 줌 & 회전/반전/슬라이드쇼/전체화면 도구 모음 -->
+                    <ColumnDefinition Width="Auto"/> <!-- 우측: 저장 / 내보내기 (블루 강조) -->
+                </Grid.ColumnDefinitions>
+
+                <!-- 좌측 그룹: 파일 열기, 폴더 열기, 탐색 -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource FluentToolbarButtonStyle}" Command="{Binding OpenFileCommand}" ToolTip="파일 열기 (Ctrl+O)">
+                        <StackPanel Orientation="Horizontal">
+                            <Viewbox Width="15" Height="15" Margin="0,0,5,0">
+                                <Canvas Width="24" Height="24">
+                                    <Path Data="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z M2 10h20"
+                                          Stroke="#60A5FA" StrokeThickness="2" StrokeStartLineCap="Round" StrokeLineJoin="Round"/>
+                                </Canvas>
+                            </Viewbox>
+                            <TextBlock Text="열기" FontWeight="Medium" Foreground="#F3F4F6"/>
+                        </StackPanel>
+                    </Button>
+
+                    <Button Style="{StaticResource FluentToolbarButtonStyle}" Command="{Binding OpenFolderCommand}" ToolTip="폴더 단위로 열기" Margin="2,0,0,0">
+                        <StackPanel Orientation="Horizontal">
+                            <Viewbox Width="14" Height="14" Margin="0,0,4,0">
+                                <Canvas Width="24" Height="24">
+                                    <Path Data="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"
+                                          Stroke="#A3A3A3" StrokeThickness="2" StrokeStartLineCap="Round" StrokeLineJoin="Round"/>
+                                    <Path Data="M12 11v6 M9 14h6" Stroke="#A3A3A3" StrokeThickness="2" StrokeStartLineCap="Round"/>
+                                </Canvas>
+                            </Viewbox>
+                            <TextBlock Text="폴더" Foreground="#A3A3A3"/>
+                        </StackPanel>
+                    </Button>
+
+                    <Border Width="1" Height="16" Background="#333333" Margin="8,0"/>
+
+                    <Button Style="{StaticResource FluentIconButton}" Command="{Binding PreviousImageCommand}" ToolTip="이전 이미지 (NumPad 9 / PageUp / Left)">
+                        <Viewbox Width="16" Height="16">
+                            <Canvas Width="24" Height="24">
+                                <Path Data="m15 18-6-6 6-6" Stroke="#D4D4D4" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeLineJoin="Round"/>
+                            </Canvas>
+                        </Viewbox>
+                    </Button>
+
+                    <Border Background="#262626" CornerRadius="3" Padding="6,2" Margin="3,0" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding CurrentIndexText, FallbackValue='0/0'}" FontSize="11" FontFamily="Consolas" Foreground="#A3A3A3"/>
+                    </Border>
+
+                    <Button Style="{StaticResource FluentIconButton}" Command="{Binding NextImageCommand}" ToolTip="다음 이미지 (NumPad 3 / PageDown / Right / Space)">
+                        <Viewbox Width="16" Height="16">
+                            <Canvas Width="24" Height="24">
+                                <Path Data="m9 18 6-6-6-6" Stroke="#D4D4D4" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeLineJoin="Round"/>
+                            </Canvas>
+                        </Viewbox>
+                    </Button>
+                </StackPanel>
+
+                <!-- 중앙 그룹: 줌 제어 (축소, 100%, 확대, 화면 맞춤) & 변환 (회전, 좌우반전, 상하반전) & 슬라이드쇼 & 전체화면 -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Button Style="{StaticResource FluentIconButton}" Command="{Binding ZoomOutCommand}" ToolTip="축소 (-)">
+                        <Viewbox Width="15" Height="15">
+                            <Canvas Width="24" Height="24">
+                                <Path Data="m21 21-4.35-4.35 M11 8a7 7 0 1 0 0 14 7 7 0 0 0 0-14z M8 15h6"
+                                      Stroke="#D4D4D4" StrokeThickness="2" StrokeStartLineCap="Round" StrokeLineJoin="Round"/>
+                            </Canvas>
+                        </Viewbox>
+                    </Button>
+
+                    <Button Style="{StaticResource FluentToolbarButtonStyle}" Command="{Binding ResetZoomCommand}" ToolTip="원본 크기 (100% / 슬래시 '/' 키 / 0)" Padding="6,3" Margin="2,0">
+                        <TextBlock Text="{Binding ZoomPercentageText, FallbackValue='100%'}" FontFamily="Consolas" FontSize="11" Foreground="#D4D4D4"/>
+                    </Button>
+
+                    <Button Style="{StaticResource FluentIconButton}" Command="{Binding ZoomInCommand}" ToolTip="확대 (+)">
+                        <Viewbox Width="15" Height="15">
+                            <Canvas Width="24" Height="24">
+                                <Path Data="m21 21-4.35-4.35 M11 8a7 7 0 1 0 0 14 7 7 0 0 0 0-14z M11 12v6 M8 15h6"
+                                      Stroke="#D4D4D4" StrokeThickness="2" StrokeStartLineCap="Round" StrokeLineJoin="Round"/>
+                            </Canvas>
+                        </Viewbox>
+                    </Button>
+
+                    <Border Width="1" Height="16" Background="#333333" Margin="8,0"/>
+
+                    <Button Style="{StaticResource FluentIconButton}" Command="{Binding RotateLeftCommand}" ToolTip="반시계 90° 회전 (L)">
+                        <Viewbox Width="14" Height="14">
+                            <Canvas Width="24" Height="24">
+                                <Path Data="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8 M3 3v5h5"
+                                      Stroke="#D4D4D4" StrokeThickness="2" StrokeStartLineCap="Round" StrokeLineJoin="Round"/>
+                            </Canvas>
+                        </Viewbox>
+                    </Button>
+
+                    <Button Style="{StaticResource FluentIconButton}" Command="{Binding RotateRightCommand}" ToolTip="시계 90° 회전 (R)">
+                        <Viewbox Width="14" Height="14">
+                            <Canvas Width="24" Height="24">
+                                <Path Data="M21 12a9 9 0 1 1-9-9c2.52 0 4.85.99 6.74 2.74L21 8 M21 3v5h-5"
+                                      Stroke="#D4D4D4" StrokeThickness="2" StrokeStartLineCap="Round" StrokeLineJoin="Round"/>
+                            </Canvas>
+                        </Viewbox>
+                    </Button>
+
+                    <Button Style="{StaticResource FluentIconButton}" Command="{Binding FlipHCommand}" ToolTip="좌우 반전 (H)">
+                        <Viewbox Width="14" Height="14">
+                            <Canvas Width="24" Height="24">
+                                <Path Data="M8 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3m8-18h3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-3M12 2v20"
+                                      Stroke="#D4D4D4" StrokeThickness="2" StrokeStartLineCap="Round" StrokeLineJoin="Round"/>
+                            </Canvas>
+                        </Viewbox>
+                    </Button>
+
+                    <Button Style="{StaticResource FluentIconButton}" Command="{Binding FlipVCommand}" ToolTip="상하 반전 (V)">
+                        <Viewbox Width="14" Height="14">
+                            <Canvas Width="24" Height="24">
+                                <Path Data="M3 8V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3M2 12h20"
+                                      Stroke="#D4D4D4" StrokeThickness="2" StrokeStartLineCap="Round" StrokeLineJoin="Round"/>
+                            </Canvas>
+                        </Viewbox>
+                    </Button>
+
+                    <Border Width="1" Height="16" Background="#333333" Margin="8,0"/>
+
+                    <!-- 슬라이드쇼 토글 버튼 -->
+                    <Button Style="{StaticResource FluentToolbarButtonStyle}" Command="{Binding ToggleSlideshowCommand}" ToolTip="{Binding SlideshowTooltipText, FallbackValue='슬라이드쇼 시작/정지 (F5)'}" Margin="2,0">
+                        <StackPanel Orientation="Horizontal">
+                            <Viewbox Width="13" Height="13" Margin="0,0,4,0">
+                                <Canvas Width="24" Height="24">
+                                    <Path Data="M5 3l14 9-14 9V3z" Fill="{Binding SlideshowColor, FallbackValue='#10B981'}"/>
+                                </Canvas>
+                            </Viewbox>
+                            <TextBlock Text="{Binding SlideshowButtonText, FallbackValue='슬라이드쇼'}" FontSize="11" Foreground="#D4D4D4"/>
+                        </StackPanel>
+                    </Button>
+
+                    <!-- 전체화면 토글 버튼 -->
+                    <Button Style="{StaticResource FluentToolbarButtonStyle}" Click="Fullscreen_Click" ToolTip="전체화면 프레젠테이션 모드 (F / F11)" Margin="2,0">
+                        <StackPanel Orientation="Horizontal">
+                            <Viewbox Width="13" Height="13" Margin="0,0,4,0">
+                                <Canvas Width="24" Height="24">
+                                    <Path Data="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"
+                                          Stroke="#60A5FA" StrokeThickness="2" StrokeStartLineCap="Round" StrokeLineJoin="Round"/>
+                                </Canvas>
+                            </Viewbox>
+                            <TextBlock Text="전체화면" FontSize="11" Foreground="#60A5FA"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+
+                <!-- 우측 그룹: 저장 / 내보내기 (샌드박스의 블루 액센트 버튼) -->
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource FluentPrimaryButton}" Command="{Binding SaveImageCommand}" ToolTip="이미지 내보내기 및 다른 이름으로 저장 (Ctrl+S)">
+                        <StackPanel Orientation="Horizontal">
+                            <Viewbox Width="14" Height="14" Margin="0,0,5,0">
+                                <Canvas Width="24" Height="24">
+                                    <Path Data="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4m-4-5-5 5-5-5m5 5V3"
+                                          Stroke="#FFFFFF" StrokeThickness="2" StrokeStartLineCap="Round" StrokeLineJoin="Round"/>
+                                </Canvas>
+                            </Viewbox>
+                            <TextBlock Text="내보내기" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- 3. Direct3D 가속 뷰포트 (오프셋 쏠림 없는 고속 렌더링 + 전체화면 오버레이) -->
+        <Grid Grid.Row="2">
+            <ScrollViewer x:Name="ViewportScroll"
+                          HorizontalScrollBarVisibility="Auto"
+                          VerticalScrollBarVisibility="Auto"
+                          PreviewMouseWheel="Viewport_MouseWheel"
+                          MouseDown="Viewport_MouseDown"
+                          MouseMove="Viewport_MouseMove"
+                          MouseUp="Viewport_MouseUp"
+                          Background="#141414">
+                <Grid x:Name="ImageContainer" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Image x:Name="MainImage"
+                           Source="{Binding CurrentBitmap}"
+                           RenderOptions.BitmapScalingMode="HighQuality"
+                           RenderOptions.EdgeMode="Aliased"
+                           Stretch="None">
+                        <Image.LayoutTransform>
+                            <TransformGroup>
+                                <ScaleTransform ScaleX="{Binding ZoomScale}" ScaleY="{Binding ZoomScale}"/>
+                                <RotateTransform Angle="{Binding RotationAngle}"/>
+                            </TransformGroup>
+                        </Image.LayoutTransform>
+                    </Image>
+                </Grid>
+            </ScrollViewer>
+
+            <!-- 전체화면 모드 상단 우측 플로팅 안내 및 복원 버튼 -->
+            <Border x:Name="FullscreenOverlay"
+                    HorizontalAlignment="Right" VerticalAlignment="Top"
+                    Margin="0,16,16,0"
+                    Background="#D0181818"
+                    BorderBrush="#40FFFFFF"
+                    BorderThickness="1"
+                    CornerRadius="6"
+                    Padding="10,6"
+                    Visibility="Collapsed">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="전체화면 (종료: ESC 또는 F 키)" FontSize="12" Foreground="#E5E5E5" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    <Button Style="{StaticResource FluentToolbarButtonStyle}" Click="ExitFullscreen_Click" ToolTip="전체화면 종료 (ESC)" Padding="6,2">
+                        <TextBlock Text="✕ 복원" FontSize="11" FontWeight="Bold" Foreground="#60A5FA"/>
+                    </Button>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- 4. 하단 썸네일 스트립 (Filmstrip - 전체화면 모드 시 완전 숨김, 우측 내리기 / 섬네일 보기 토글) -->
+        <Border Grid.Row="3" x:Name="FilmstripBorder" Background="#181818" BorderBrush="{StaticResource FluentBorderBrush}" BorderThickness="0,1,0,0">
+            <Grid>
+                <!-- 펼쳐진 썸네일 스트립 뷰 -->
+                <StackPanel Visibility="{Binding FilmstripVisibility}">
+                    <!-- 헤더: 폴더 목록 카운터 & 우측 [내리기] 버튼 (Border로 감싸 패딩 제공) -->
+                    <Border Height="26" Background="#141414" Padding="10,0">
+                        <DockPanel LastChildFill="False">
+                            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="폴더 목록" FontSize="11" FontWeight="SemiBold" Foreground="#E5E7EB"/>
+                                <TextBlock Text="{Binding CurrentIndexText, StringFormat=' ({0})'}" FontSize="11" Foreground="#9CA3AF" Margin="4,0,0,0"/>
+                            </StackPanel>
+
+                            <Button DockPanel.Dock="Right" Style="{StaticResource FluentToolbarButtonStyle}" Command="{Binding ToggleFilmstripCommand}" ToolTip="섬네일 목록 내리기 (숨기기)" Padding="6,2">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="내리기" FontSize="11" Foreground="#D1D5DB" Margin="0,0,4,0"/>
+                                    <Viewbox Width="10" Height="10">
+                                        <Canvas Width="24" Height="24">
+                                            <Path Data="M6 9l6 6 6-6" Stroke="#D1D5DB" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeLineJoin="Round"/>
+                                        </Canvas>
+                                    </Viewbox>
+                                </StackPanel>
+                            </Button>
+                        </DockPanel>
+                    </Border>
+
+                    <!-- 가로 스크롤 썸네일 리스트 -->
+                    <ListBox ItemsSource="{Binding ImageFiles}"
+                             SelectedItem="{Binding SelectedFile, Mode=TwoWay}"
+                             Background="#181818"
+                             Height="78"
+                             BorderThickness="0"
+                             Padding="6,4"
+                             ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                             ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                        <ListBox.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <VirtualizingStackPanel Orientation="Horizontal" VirtualizationMode="Recycling"/>
+                            </ItemsPanelTemplate>
+                        </ListBox.ItemsPanel>
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="Padding" Value="0"/>
+                                <Setter Property="Margin" Value="3,2"/>
+                                <Setter Property="Background" Value="Transparent"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <Border x:Name="ItemBorder"
+                                                    CornerRadius="6"
+                                                    BorderThickness="2"
+                                                    BorderBrush="#33FFFFFF"
+                                                    Background="#222222"
+                                                    Padding="2"
+                                                    Cursor="Hand">
+                                                <ContentPresenter/>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsSelected" Value="True">
+                                                    <Setter TargetName="ItemBorder" Property="BorderBrush" Value="#2563EB"/>
+                                                    <Setter TargetName="ItemBorder" Property="Background" Value="#1E293B"/>
+                                                </Trigger>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="ItemBorder" Property="BorderBrush" Value="#60A5FA"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Border Width="64" Height="64" CornerRadius="4" ClipToBounds="True" Background="#262626">
+                                    <Image Source="{Binding Converter={StaticResource ThumbnailConverter}}"
+                                           Stretch="UniformToFill"
+                                           RenderOptions.BitmapScalingMode="LowQuality"/>
+                                </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </StackPanel>
+
+                <!-- 숨겨진 상태 (내려간 상태): 우측 [섬네일 보기] 버튼 -->
+                <Border Height="26" Background="#141414" Padding="10,0" Visibility="{Binding CollapsedFilmstripVisibility}">
+                    <DockPanel LastChildFill="False">
+                        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="폴더 목록" FontSize="11" Foreground="#6B7280"/>
+                            <TextBlock Text="{Binding ImageFiles.Count, StringFormat=' ({0}개)'}" FontSize="11" Foreground="#4B5563" Margin="4,0,0,0"/>
+                        </StackPanel>
+
+                        <Button DockPanel.Dock="Right" Style="{StaticResource FluentToolbarButtonStyle}" Command="{Binding ToggleFilmstripCommand}" ToolTip="섬네일 보기 (올리기)" Padding="8,2">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Viewbox Width="11" Height="11" Margin="0,0,4,0">
+                                    <Canvas Width="24" Height="24">
+                                        <Path Data="M18 15l-6-6-6 6" Stroke="#60A5FA" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeLineJoin="Round"/>
+                                    </Canvas>
+                                </Viewbox>
+                                <TextBlock Text="섬네일 보기" FontSize="11" FontWeight="SemiBold" Foreground="#60A5FA"/>
+                            </StackPanel>
+                        </Button>
+                    </DockPanel>
+                </Border>
+            </Grid>
+        </Border>
+
+        <!-- 5. 상태 표시줄: 파일명, 해상도, 줌 백분율 (전체화면 모드 시 완전 숨김) -->
+        <StatusBar Grid.Row="4" x:Name="MainStatusBar" Background="#181818" Foreground="{StaticResource FluentTextSecondaryBrush}" FontSize="11">
+            <StatusBarItem Content="{Binding CurrentFileName, FallbackValue='파일 없음'}"/>
+            <Border Width="1" Background="#30FFFFFF" Margin="6,2"/>
+            <StatusBarItem Content="{Binding ImageDimensions, FallbackValue='0 x 0 px'}"/>
+            <Border Width="1" Background="#30FFFFFF" Margin="6,2"/>
+            <StatusBarItem Content="{Binding ZoomPercentageText, FallbackValue='100%'}"/>
+        </StatusBar>
+    </Grid>
+</Window>

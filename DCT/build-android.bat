@@ -1,0 +1,7 @@
+@echo off
+set "JAVA_HOME=C:\Program Files\Android\Android Studio\jbr"
+set "ANDROID_HOME=C:\Users\leesh\AppData\Local\Android\Sdk"
+set "PATH=%JAVA_HOME%\bin;%PATH%"
+
+cd /d "d:\dotoritools\DCT\android"
+call gradlew.bat assembleRelease

@@ -1,0 +1,247 @@
+@import "tailwindcss";
+
+:root {
+  font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  background-color: #090a10;
+  color: #f3f4f6;
+  overflow: hidden;
+  user-select: none;
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(18, 19, 29, 0.4);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+/* Glassmorphism helpers */
+.glass-panel {
+  background-color: rgba(18, 19, 29, 0.88);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.glass-card {
+  background-color: rgba(25, 26, 40, 0.65);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.glow-btn {
+  background: linear-gradient(135deg, #ec4899 0%, #6366f1 100%);
+  box-shadow: 0 4px 16px rgba(236, 72, 153, 0.25);
+  transition: all 0.2s ease;
+}
+
+.glow-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(236, 72, 153, 0.38);
+}
+
+.glow-btn:active {
+  transform: translateY(0);
+}
+
+/* Animated radial background glow */
+.bg-mesh-glow {
+  background-image: 
+    radial-gradient(circle at 10% 20%, rgba(99, 102, 241, 0.15) 0%, transparent 40%),
+    radial-gradient(circle at 90% 80%, rgba(236, 72, 153, 0.12) 0%, transparent 40%),
+    radial-gradient(circle at 50% 50%, rgba(139, 92, 246, 0.08) 0%, transparent 50%);
+}
+
+
+/* ==========================================================================
+   Dotori Tools Universal Theme System (Dotori Dark vs Fresh White)
+   ========================================================================== */
+
+:root {
+  --theme-bg-base: #090a10;
+  --theme-bg-card: rgba(18, 19, 29, 0.95);
+  --theme-text-main: #f3f4f6;
+  --theme-text-muted: #94a3b8;
+  --theme-border: rgba(255, 255, 255, 0.1);
+}
+
+/* Fresh White Root & Body Activation */
+html[data-theme="fresh-white"],
+body.theme-fresh-white,
+[data-theme="fresh-white"] body {
+  --theme-bg-base: #f8fafc;
+  --theme-bg-card: #ffffff;
+  --theme-text-main: #0f172a;
+  --theme-text-muted: #64748b;
+  --theme-border: rgba(15, 23, 42, 0.12);
+  color-scheme: light !important;
+  background-color: #f8fafc !important;
+  color: #0f172a !important;
+}
+
+/* Background overrides using clean attribute substring selectors (Zero CSS parse errors) */
+[data-theme="fresh-white"] [class*="bg-[#09"],
+[data-theme="fresh-white"] [class*="bg-[#0A"],
+[data-theme="fresh-white"] [class*="bg-[#0a"],
+[data-theme="fresh-white"] [class*="bg-[#07"],
+[data-theme="fresh-white"] [class*="bg-[#0E"],
+[data-theme="fresh-white"] [class*="bg-[#0e"],
+[data-theme="fresh-white"] [class*="bg-black"],
+[data-theme="fresh-white"] [class*="bg-slate-950"],
+[data-theme="fresh-white"] [class*="bg-gray-950"] {
+  background-color: #f8fafc !important;
+  color: #0f172a !important;
+}
+
+/* Surface cards, modals, dropdown menus (HamburgerMenu), panels */
+[data-theme="fresh-white"] [class*="bg-[#12"],
+[data-theme="fresh-white"] [class*="bg-[#14"],
+[data-theme="fresh-white"] [class*="bg-[#18"],
+[data-theme="fresh-white"] [class*="bg-[#1a"],
+[data-theme="fresh-white"] [class*="bg-[#1A"],
+[data-theme="fresh-white"] [class*="bg-slate-900"],
+[data-theme="fresh-white"] [class*="bg-slate-800"],
+[data-theme="fresh-white"] [class*="bg-gray-900"],
+[data-theme="fresh-white"] [class*="bg-gray-800"],
+[data-theme="fresh-white"] .glass-panel,
+[data-theme="fresh-white"] .glass-card {
+  background-color: #ffffff !important;
+  border-color: rgba(15, 23, 42, 0.12) !important;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.08), 0 8px 10px -6px rgba(0, 0, 0, 0.04) !important;
+  color: #0f172a !important;
+}
+
+/* Action toolbar buttons and secondary pills (새로 압축, 압축 열기 등) */
+[data-theme="fresh-white"] [class*="bg-white/5"],
+[data-theme="fresh-white"] [class*="bg-white/10"] {
+  background-color: #f1f5f9 !important;
+  border-color: rgba(15, 23, 42, 0.12) !important;
+  color: #0f172a !important;
+}
+
+/* Specific button styles in action toolbar */
+[data-theme="fresh-white"] [class*="from-pink-500/20"] {
+  background: linear-gradient(to right, rgba(236, 72, 153, 0.15), rgba(99, 102, 241, 0.15)) !important;
+  color: #4338ca !important;
+  border-color: rgba(99, 102, 241, 0.3) !important;
+  font-weight: 700 !important;
+}
+
+/* Hover background for buttons and menu items */
+[data-theme="fresh-white"] [class*="hover:bg-white"]:hover {
+  background-color: #e2e8f0 !important;
+  color: #0f172a !important;
+}
+
+/* Text color overrides */
+[data-theme="fresh-white"] [class*="text-white"],
+[data-theme="fresh-white"] [class*="text-slate-100"],
+[data-theme="fresh-white"] [class*="text-slate-200"],
+[data-theme="fresh-white"] [class*="text-slate-300"],
+[data-theme="fresh-white"] [class*="text-gray-100"],
+[data-theme="fresh-white"] [class*="text-gray-200"],
+[data-theme="fresh-white"] [class*="text-gray-300"] {
+  color: #0f172a !important;
+}
+
+[data-theme="fresh-white"] [class*="text-slate-400"],
+[data-theme="fresh-white"] [class*="text-slate-500"],
+[data-theme="fresh-white"] [class*="text-gray-400"],
+[data-theme="fresh-white"] [class*="text-gray-500"] {
+  color: #475569 !important;
+}
+
+/* Border overrides */
+[data-theme="fresh-white"] [class*="border-white"],
+[data-theme="fresh-white"] [class*="border-slate-800"],
+[data-theme="fresh-white"] [class*="border-slate-700"] {
+  border-color: rgba(15, 23, 42, 0.12) !important;
+}
+
+/* Input fields, select boxes, textareas */
+[data-theme="fresh-white"] input,
+[data-theme="fresh-white"] select,
+[data-theme="fresh-white"] textarea {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border-color: rgba(15, 23, 42, 0.2) !important;
+}
+
+/* Search bar & breadcrumb area in Archive Viewer */
+[data-theme="fresh-white"] [class*="border-b border-white/10 bg-white/5"] {
+  background-color: #ffffff !important;
+  border-color: rgba(15, 23, 42, 0.1) !important;
+}
+
+/* Table header in Archive Viewer */
+[data-theme="fresh-white"] [class*="bg-[#12131D]/80"] {
+  background-color: #f1f5f9 !important;
+  border-color: rgba(15, 23, 42, 0.1) !important;
+  color: #475569 !important;
+}
+
+/* Table rows in Archive Viewer */
+[data-theme="fresh-white"] [class*="divide-white/5"] > div {
+  border-color: rgba(15, 23, 42, 0.06) !important;
+}
+
+[data-theme="fresh-white"] [class*="hover:bg-white/5"]:hover {
+  background-color: rgba(15, 23, 42, 0.04) !important;
+  color: #0f172a !important;
+}
+
+/* Bottom status bar */
+[data-theme="fresh-white"] [class*="border-t border-white/10 bg-[#090A10]/90"] {
+  background-color: #f8fafc !important;
+  border-color: rgba(15, 23, 42, 0.1) !important;
+  color: #64748b !important;
+}
+
+[data-theme="fresh-white"] [class*="border-t border-white/10 bg-[#090A10]/90"] strong {
+  color: #0f172a !important;
+}
+
+/* App Title Gradient in Header: make crisp dark on Fresh White */
+[data-theme="fresh-white"] h1[class*="bg-clip-text"] {
+  background: none !important;
+  -webkit-text-fill-color: #0f172a !important;
+  color: #0f172a !important;
+}
+
+/* Background mesh glow in Fresh White */
+[data-theme="fresh-white"] .bg-mesh-glow {
+  background-image: 
+    radial-gradient(circle at 10% 20%, rgba(99, 102, 241, 0.07) 0%, transparent 40%),
+    radial-gradient(circle at 90% 80%, rgba(236, 72, 153, 0.06) 0%, transparent 40%),
+    radial-gradient(circle at 50% 50%, rgba(241, 245, 249, 0.8) 0%, transparent 60%) !important;
+}
+
+/* Primary Gradient CTA Buttons keep crisp white text */
+[data-theme="fresh-white"] button[class*="from-pink"],
+[data-theme="fresh-white"] a[class*="from-pink"],
+[data-theme="fresh-white"] button[class*="from-sky"],
+[data-theme="fresh-white"] button[class*="from-indigo"],
+[data-theme="fresh-white"] button[class*="from-amber"],
+[data-theme="fresh-white"] .btn-primary,
+[data-theme="fresh-white"] .glow-btn {
+  color: #ffffff !important;
+}

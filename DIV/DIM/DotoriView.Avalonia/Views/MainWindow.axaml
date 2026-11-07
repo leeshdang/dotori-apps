@@ -1,0 +1,305 @@
+﻿<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:DotoriView.Avalonia.ViewModels"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="1200" d:DesignHeight="750"
+        x:Class="DotoriView.Avalonia.Views.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Title="{Binding [app_title]}"
+        Width="1200" Height="780"
+        MinWidth="800" MinHeight="500"
+        WindowStartupLocation="CenterScreen"
+        Background="#0a0e17"
+        Foreground="#f8fafc">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <!-- 0: 상단 툴바 (전체화면 시 숨김) -->
+            <RowDefinition Height="Auto"/>
+            <!-- 1: 중앙 이미지 뷰포트 -->
+            <RowDefinition Height="*"/>
+            <!-- 2: 하단 상태 표시줄 (전체화면 시 숨김) -->
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- ==================== ROW 0: 상단 툴바 ==================== -->
+        <Border x:Name="TopToolbar" Grid.Row="0"
+                Background="#161e2e" BorderBrush="#27354a" BorderThickness="0,0,0,1"
+                Padding="10,8"
+                IsVisible="{Binding !IsFullscreen}">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+                <!-- 좌측: [햄버거 메뉴] [🌰 Dotori View] [DIV 태그] [버전 배지] [📂 열기] -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Spacing="8">
+                    <!-- 햄버거 메뉴 버튼 (좌상단 필수 배치) -->
+                    <Button Background="#6366f1" Foreground="#ffffff"
+                            Command="{Binding ToggleMenuCommand}"
+                            Height="34" Width="36" CornerRadius="6"
+                            HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                            ToolTip.Tip="{Binding [menu_tip]}">
+                        <TextBlock Text="☰" FontSize="16" FontWeight="Bold"/>
+                    </Button>
+
+                    <TextBlock Text="🌰" FontSize="20" VerticalAlignment="Center"/>
+                    <TextBlock Text="Dotori View" FontSize="16" FontWeight="Bold" Foreground="#f8fafc" VerticalAlignment="Center"/>
+
+                    <!-- DIV 약칭 태그 -->
+                    <Border Background="#4f46e5" CornerRadius="4" Padding="6,2" VerticalAlignment="Center">
+                        <TextBlock Text="DIV" FontSize="10" FontWeight="Bold" Foreground="#ffffff"/>
+                    </Border>
+
+                    <!-- 동적 버전 배지 (DIV-YYYYMMDD_HHMM) -->
+                    <Border Background="#ec4899" Opacity="0.9" CornerRadius="4" Padding="6,2" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding AppVersion}" FontSize="10" FontWeight="Bold" FontFamily="Monospace" Foreground="#ffffff"/>
+                    </Border>
+
+                    <!-- 열기 버튼 -->
+                    <Button Background="#10b981" Foreground="#ffffff" FontWeight="SemiBold"
+                            Content="{Binding [open]}"
+                            Click="OnOpenClick" CornerRadius="6" Padding="10,6"
+                            ToolTip.Tip="{Binding [open_tip]}"/>
+                </StackPanel>
+
+                <!-- 중앙: 조작 도구들 (탐색, 줌, 변환, 슬라이드쇼) -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Spacing="4" HorizontalAlignment="Center">
+                    <Button Background="#27354a" Foreground="#f8fafc" Content="{Binding [prev]}" Command="{Binding PreviousImageCommand}" CornerRadius="6" Padding="8,6" FontSize="12"/>
+                    <Button Background="#27354a" Foreground="#f8fafc" Content="{Binding [next]}" Command="{Binding NextImageCommand}" CornerRadius="6" Padding="8,6" FontSize="12"/>
+
+                    <Separator Background="#334155" Width="1" Height="18" Margin="3,0"/>
+
+                    <Button Background="#27354a" Foreground="#f8fafc" Content="{Binding [zoom_in]}" Command="{Binding ZoomInCommand}" CornerRadius="6" Padding="8,6" FontSize="12"/>
+                    <Button Background="#27354a" Foreground="#f8fafc" Content="{Binding [zoom_out]}" Command="{Binding ZoomOutCommand}" CornerRadius="6" Padding="8,6" FontSize="12"/>
+                    <Button Background="#27354a" Foreground="#f8fafc" Content="{Binding ZoomPercentageText}" Command="{Binding ZoomActualCommand}" CornerRadius="6" Padding="8,6" FontSize="12" ToolTip.Tip="{Binding [zoom_actual]}"/>
+
+                    <Separator Background="#334155" Width="1" Height="18" Margin="3,0"/>
+
+                    <Button Background="#27354a" Foreground="#f8fafc" Content="{Binding [rotate]}" Command="{Binding RotateRightCommand}" CornerRadius="6" Padding="8,6" FontSize="12" ToolTip.Tip="{Binding [rotate_tip]}"/>
+                    <Button Background="#27354a" Foreground="#f8fafc" Content="{Binding [flip_h]}" Command="{Binding FlipHCommand}" CornerRadius="6" Padding="8,6" FontSize="12" ToolTip.Tip="{Binding [flip_h_tip]}"/>
+                    <Button Background="#27354a" Foreground="#f8fafc" Content="{Binding [flip_v]}" Command="{Binding FlipVCommand}" CornerRadius="6" Padding="8,6" FontSize="12" ToolTip.Tip="{Binding [flip_v_tip]}"/>
+
+                    <Separator Background="#334155" Width="1" Height="18" Margin="3,0"/>
+
+                    <Button Background="#6366f1" Foreground="#ffffff" FontWeight="SemiBold" Content="{Binding SlideshowButtonText}" Command="{Binding ToggleSlideshowCommand}" CornerRadius="6" Padding="10,6" FontSize="12"/>
+                </StackPanel>
+
+                <!-- 우측: [⛶ 전체화면] [🌙 / ☀️ 테마] -->
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="6">
+                    <Button Background="#1e293b" Foreground="#60a5fa"
+                            Command="{Binding ToggleFullscreenCommand}"
+                            Height="34" CornerRadius="6" Padding="10,6"
+                            ToolTip.Tip="{Binding [fullscreen_tip]}">
+                        <TextBlock Text="{Binding [fullscreen]}" FontSize="12" FontWeight="SemiBold"/>
+                    </Button>
+
+                    <Button Background="#27354a" Foreground="#f8fafc"
+                            Command="{Binding ToggleThemeCommand}"
+                            Height="34" CornerRadius="6" Padding="10,6"
+                            ToolTip.Tip="{Binding [theme_tip]}">
+                        <TextBlock Text="🌙 / ☀️"/>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- ==================== ROW 1: 중앙 이미지 뷰포트 ==================== -->
+        <Border x:Name="Viewport" Grid.Row="1" Background="#070a10" ClipToBounds="True">
+            <Panel>
+                <!-- 플레이스홀더 -->
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12"
+                            IsVisible="{Binding CurrentBitmap, Converter={x:Static ObjectConverters.IsNull}}">
+                    <TextBlock Text="🌰" FontSize="54" HorizontalAlignment="Center"/>
+                    <TextBlock Text="{Binding [drop_hint]}" FontSize="16" Foreground="#64748b" HorizontalAlignment="Center"/>
+                    <TextBlock Text="{Binding [formats]}" FontSize="12" Foreground="#475569" HorizontalAlignment="Center"/>
+                </StackPanel>
+
+                <!-- 이미지 렌더링 컨테이너: 줌과 패닝을 처리 -->
+                <Panel HorizontalAlignment="Center" VerticalAlignment="Center"
+                       IsVisible="{Binding CurrentBitmap, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <Panel.RenderTransform>
+                        <TransformGroup>
+                            <ScaleTransform ScaleX="{Binding ZoomScale}" ScaleY="{Binding ZoomScale}"/>
+                            <TranslateTransform X="{Binding PanX}" Y="{Binding PanY}"/>
+                        </TransformGroup>
+                    </Panel.RenderTransform>
+
+                    <!-- Viewbox: 회전된 이미지 크기(LayoutTransform)에 맞춰 균일 스케일링 -->
+                    <Viewbox Stretch="Uniform" StretchDirection="DownOnly"
+                             HorizontalAlignment="Center" VerticalAlignment="Center"
+                             MaxWidth="{Binding #Viewport.Bounds.Width}"
+                             MaxHeight="{Binding #Viewport.Bounds.Height}">
+                        <!-- LayoutTransformControl: 90도 회전 시 레이아웃 너비/높이를 재계산하여 잘림/왜곡 완전 방지 -->
+                        <LayoutTransformControl>
+                            <LayoutTransformControl.LayoutTransform>
+                                <TransformGroup>
+                                    <ScaleTransform ScaleX="{Binding FlipScaleX}" ScaleY="{Binding FlipScaleY}"/>
+                                    <RotateTransform Angle="{Binding RotationAngle}"/>
+                                </TransformGroup>
+                            </LayoutTransformControl.LayoutTransform>
+                            <Image Source="{Binding CurrentBitmap}"
+                                   RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                        </LayoutTransformControl>
+                    </Viewbox>
+                </Panel>
+            </Panel>
+        </Border>
+
+        <!-- ==================== ROW 2: 최하단 상태 표시줄 ==================== -->
+        <Border x:Name="BottomStatusBar" Grid.Row="2"
+                Background="#161e2e" BorderBrush="#27354a" BorderThickness="0,1,0,0"
+                Padding="14,6"
+                IsVisible="{Binding !IsFullscreen}">
+            <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Spacing="16">
+                    <TextBlock Text="{Binding DisplayFileName}" Foreground="#f8fafc" FontWeight="SemiBold"/>
+                    <TextBlock Text="{Binding ImageDimensions}" Foreground="#94a3b8"/>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Spacing="16">
+                    <TextBlock Text="{Binding ZoomLabelText}" Foreground="#818cf8"/>
+                    <TextBlock Text="{Binding ListLabelText}" Foreground="#cbd5e1" FontWeight="SemiBold"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- ==================== 햄버거 메뉴 오버레이 (좌상단 배치) ==================== -->
+        <Border Grid.Row="0" Grid.RowSpan="3" Background="#80000000" IsVisible="{Binding IsMenuOpen}">
+            <Border Background="#161e2e" BorderBrush="#3b82f6" BorderThickness="1" CornerRadius="10"
+                    Width="340" HorizontalAlignment="Left" VerticalAlignment="Top"
+                    Margin="10,50,0,0" Padding="16"
+                    BoxShadow="0 10 25 #40000000">
+                <StackPanel Spacing="8">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                            <TextBlock Text="🌰" FontSize="16" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding [menu]}" FontSize="15" FontWeight="Bold" Foreground="#f8fafc" VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <Button Grid.Column="1" Background="Transparent" Foreground="#94a3b8" Command="{Binding ToggleMenuCommand}">
+                            <TextBlock Text="✕" FontSize="14"/>
+                        </Button>
+                    </Grid>
+                    <Separator Background="#27354a" Margin="0,4"/>
+
+                    <!-- dotori-menu_instruction.md 6대 필수 메뉴 -->
+                    <!-- 1. 공식 패밀리 사이트 -->
+                    <Button Background="Transparent" Foreground="#f8fafc" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                            Command="{Binding OpenOfficialSiteCommand}" Padding="8,6" CornerRadius="6">
+                        <TextBlock Text="{Binding [menu_official]}"/>
+                    </Button>
+
+                    <!-- 2. CelebMyPet -->
+                    <Button Background="Transparent" Foreground="#f8fafc" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                            Command="{Binding OpenCelebMyPetCommand}" Padding="8,6" CornerRadius="6">
+                        <TextBlock Text="{Binding [menu_celebmypet]}"/>
+                    </Button>
+
+                    <!-- 3. 이용 약관 및 저작권 고지 -->
+                    <Button Background="Transparent" Foreground="#f8fafc" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                            Command="{Binding OpenTermsCommand}" Padding="8,6" CornerRadius="6">
+                        <TextBlock Text="{Binding [menu_terms]}"/>
+                    </Button>
+
+                    <!-- 4. 버그 리포팅 및 제안 -->
+                    <Button Background="Transparent" Foreground="#f8fafc" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                            Command="{Binding OpenBugReportCommand}" Padding="8,6" CornerRadius="6">
+                        <TextBlock Text="{Binding [menu_bug]}"/>
+                    </Button>
+
+                    <!-- 5. 앱 정보 (About DIV) -->
+                    <Button Background="Transparent" Foreground="#f8fafc" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                            Command="{Binding OpenAboutCommand}" Padding="8,6" CornerRadius="6">
+                        <TextBlock Text="{Binding [menu_about]}"/>
+                    </Button>
+
+                    <Separator Background="#27354a" Margin="0,4"/>
+
+                    <!-- 6. 프로그램 닫기 -->
+                    <Button Background="#ef4444" Foreground="#ffffff" FontWeight="SemiBold"
+                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                            Command="{Binding ExitAppCommand}" Padding="8,6" CornerRadius="6">
+                        <TextBlock Text="{Binding [menu_exit]}"/>
+                    </Button>
+
+                    <Separator Background="#27354a" Margin="0,4"/>
+
+                    <!-- 글로벌 4개 국어 언어 선택기 -->
+                    <TextBlock Text="{Binding [language]}" FontSize="12" Foreground="#94a3b8"/>
+                    <Grid ColumnDefinitions="*,*,*,*">
+                        <Button Grid.Column="0" Background="#27354a" Foreground="#f8fafc" Content="한국어" Command="{Binding ChangeLanguageCommand}" CommandParameter="ko" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="2,0"/>
+                        <Button Grid.Column="1" Background="#27354a" Foreground="#f8fafc" Content="English" Command="{Binding ChangeLanguageCommand}" CommandParameter="en" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="2,0"/>
+                        <Button Grid.Column="2" Background="#27354a" Foreground="#f8fafc" Content="日本語" Command="{Binding ChangeLanguageCommand}" CommandParameter="ja" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="2,0"/>
+                        <Button Grid.Column="3" Background="#27354a" Foreground="#f8fafc" Content="中文" Command="{Binding ChangeLanguageCommand}" CommandParameter="zh" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="2,0"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </Border>
+
+        <!-- ==================== 이용 약관 및 저작권 고지 모달 ==================== -->
+        <Border Grid.Row="0" Grid.RowSpan="3" Background="#90000000" IsVisible="{Binding IsTermsOpen}">
+            <Border Background="#161e2e" BorderBrush="#6366f1" BorderThickness="1" CornerRadius="12"
+                    Width="640" Height="440" HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Padding="24" BoxShadow="0 15 35 #50000000">
+                <Grid RowDefinitions="Auto,*,Auto">
+                    <TextBlock Grid.Row="0" Text="{Binding [terms_title]}" FontSize="18" FontWeight="Bold" Foreground="#818cf8" Margin="0,0,0,14"/>
+
+                    <ScrollViewer Grid.Row="1" Margin="0,0,0,16">
+                        <StackPanel Spacing="14">
+                            <TextBlock Text="{Binding [terms_p1]}" Foreground="#e2e8f0" TextWrapping="Wrap" LineHeight="20"/>
+                            <TextBlock Text="{Binding [terms_p2]}" Foreground="#cbd5e1" TextWrapping="Wrap" LineHeight="20"/>
+                            <TextBlock Text="{Binding [terms_p3]}" Foreground="#94a3b8" TextWrapping="Wrap" LineHeight="20"/>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <Button Grid.Row="2" Background="#6366f1" Foreground="#ffffff" Content="{Binding [ok]}"
+                            HorizontalAlignment="Right" Command="{Binding CloseTermsCommand}"
+                            CornerRadius="6" Padding="20,8"/>
+                </Grid>
+            </Border>
+        </Border>
+
+        <!-- ==================== ABOUT DIV 모달 ==================== -->
+        <Border Grid.Row="0" Grid.RowSpan="3" Background="#90000000" IsVisible="{Binding IsAboutOpen}">
+            <Border Background="#161e2e" BorderBrush="#ec4899" BorderThickness="1" CornerRadius="12"
+                    Width="540" Height="400" HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Padding="24" BoxShadow="0 15 35 #50000000">
+                <Grid RowDefinitions="Auto,*,Auto">
+                    <!-- 헤더 & 버전 -->
+                    <StackPanel Grid.Row="0" Spacing="6" Margin="0,0,0,14">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Text="🌰" FontSize="24" VerticalAlignment="Center"/>
+                            <TextBlock Text="Dotori Image Viewer (DIV)" FontSize="20" FontWeight="Bold" Foreground="#f472b6" VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <!-- 동적 버전 배지 -->
+                        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
+                            <Border Background="#ec4899" CornerRadius="4" Padding="8,3">
+                                <TextBlock Text="{Binding AppVersion}" FontSize="12" FontWeight="Bold" FontFamily="Monospace" Foreground="#ffffff"/>
+                            </Border>
+                            <TextBlock Text="{Binding [about_family]}" Foreground="#94a3b8" VerticalAlignment="Center" FontSize="12"/>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <!-- 본문 -->
+                    <ScrollViewer Grid.Row="1" Margin="0,0,0,14">
+                        <StackPanel Spacing="10">
+                            <TextBlock Text="{Binding [about_desc]}" Foreground="#e2e8f0" TextWrapping="Wrap" LineHeight="22"/>
+
+                            <!-- 개발자 정보 필수 표기 (dotori-menu_instruction.md) -->
+                            <Border Background="#0f172a" BorderBrush="#334155" BorderThickness="1" CornerRadius="6" Padding="12,8" Margin="0,8,0,0">
+                                <TextBlock Text="{Binding [about_developer]}" Foreground="#38bdf8" FontWeight="SemiBold" FontSize="13"/>
+                            </Border>
+
+                            <!-- 약관 확인 링크 -->
+                            <Button Background="Transparent" Foreground="#a78bfa" HorizontalAlignment="Left"
+                                    Command="{Binding OpenTermsCommand}" Padding="0,4" Margin="0,4,0,0">
+                                <TextBlock Text="{Binding [view_terms]}" TextDecorations="Underline"/>
+                            </Button>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <Button Grid.Row="2" Background="#6366f1" Foreground="#ffffff" Content="{Binding [close]}"
+                            HorizontalAlignment="Right" Command="{Binding CloseAboutCommand}"
+                            CornerRadius="6" Padding="20,8"/>
+                </Grid>
+            </Border>
+        </Border>
+    </Grid>
+</Window>

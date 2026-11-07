@@ -1,0 +1,93 @@
+{
+  "name": "dotori-file-explorer",
+  "version": "1.0.0",
+  "description": "Dotori File Explorer (DFE) - High-performance modern desktop file manager with duplicate finder, batch rename, and multi-format preview",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "version:update": "node scripts/update-version.cjs",
+    "dev": "npm run version:update && vite",
+    "build": "npm run version:update && tsc && vite build",
+    "preview": "vite preview",
+    "electron:dev": "npm run version:update && concurrently \"vite\" \"node scripts/wait-and-launch-electron.cjs\"",
+    "build:electron": "npm run build && node scripts/build_win_webview2.cjs",
+    "build:win": "npm run build && node scripts/build_win_webview2.cjs",
+    "dist:win": "npm run build && node scripts/build_win_webview2.cjs",
+    "electron:build:win": "npm run build && node scripts/build_win_webview2.cjs",
+    "dist": "npm run build && node scripts/build_win_webview2.cjs",
+    "electron:build": "npm run build && node scripts/build_win_webview2.cjs",
+    "pack": "npm run build && node scripts/build_win_webview2.cjs",
+    "package": "npm run build && node scripts/build_win_webview2.cjs",
+    "release": "npm run build && node scripts/build_win_webview2.cjs",
+    "win": "npm run build && node scripts/build_win_webview2.cjs"
+  },
+  "dependencies": {
+    "lucide-react": "^1.16.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "autoprefixer": "^10.4.20",
+    "concurrently": "^9.1.2",
+    "cross-env": "^7.0.3",
+    "electron": "^34.1.1",
+    "electron-builder": "^25.1.8",
+    "postcss": "^8.5.1",
+    "tailwindcss": "^3.4.17",
+    "typescript": "^5.7.3",
+    "vite": "^6.1.0"
+  },
+  "build": {
+    "appId": "com.dotori.fileexplorer",
+    "productName": "Dotori File Explorer",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "build/icon.png",
+      "build/icon.ico"
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "installerLanguages": [
+        "ko_KR",
+        "en_US",
+        "ja_JP",
+        "zh_CN"
+      ],
+      "artifactName": "Dotori-FileExplorer-win-x64.exe",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "multiLanguageInstaller": true,
+      "displayLanguageSelector": true,
+      "include": "build/installer.nsh"
+    },
+    "afterPack": "D:/packing/wrap-no-sandbox.cjs",
+    "beforeBuild": "scripts/electron_builder_guard.cjs",
+    "beforePack": "scripts/electron_builder_guard.cjs"
+  },
+  "license": "Apache-2.0"
+}

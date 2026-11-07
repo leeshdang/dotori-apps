@@ -1,0 +1,31 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Light Theme Colors & Brushes -->
+    <Color x:Key="WindowBgColor">#f8fafc</Color>
+    <Color x:Key="PanelBgColor">#ffffff</Color>
+    <Color x:Key="CardBgColor">#f1f5f9</Color>
+    <Color x:Key="HeaderBgColor">#e2e8f0</Color>
+    <Color x:Key="BorderColor">#cbd5e1</Color>
+    <Color x:Key="AccentColor">#0284c7</Color>
+    <Color x:Key="AccentHoverColor">#0369a1</Color>
+    <Color x:Key="TextPrimaryColor">#0f172a</Color>
+    <Color x:Key="TextSecondaryColor">#475569</Color>
+    <Color x:Key="TextMutedColor">#94a3b8</Color>
+    <Color x:Key="HoverBgColor">#e2e8f0</Color>
+    <Color x:Key="SelectedBgColor">#bae6fd</Color>
+
+    <SolidColorBrush x:Key="WindowBgBrush" Color="{StaticResource WindowBgColor}" />
+    <SolidColorBrush x:Key="PanelBgBrush" Color="{StaticResource PanelBgColor}" />
+    <SolidColorBrush x:Key="CardBgBrush" Color="{StaticResource CardBgColor}" />
+    <SolidColorBrush x:Key="HeaderBgBrush" Color="{StaticResource HeaderBgColor}" />
+    <SolidColorBrush x:Key="BorderBrush" Color="{StaticResource BorderColor}" />
+    <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentColor}" />
+    <SolidColorBrush x:Key="AccentHoverBrush" Color="{StaticResource AccentHoverColor}" />
+    <SolidColorBrush x:Key="TextPrimaryBrush" Color="{StaticResource TextPrimaryColor}" />
+    <SolidColorBrush x:Key="TextSecondaryBrush" Color="{StaticResource TextSecondaryColor}" />
+    <SolidColorBrush x:Key="TextMutedBrush" Color="{StaticResource TextMutedColor}" />
+    <SolidColorBrush x:Key="HoverBgBrush" Color="{StaticResource HoverBgColor}" />
+    <SolidColorBrush x:Key="SelectedBgBrush" Color="{StaticResource SelectedBgColor}" />
+
+</ResourceDictionary>
