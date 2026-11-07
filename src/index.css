@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --bg-primary: #0A0A0F;
+    --card-surface: rgba(18, 19, 29, 0.9);
+    --border-subtle: rgba(255, 255, 255, 0.1);
+  }
+
+  [data-theme="fresh-white"] {
+    --bg-primary: #F8FAFC;
+    --card-surface: rgba(255, 255, 255, 0.95);
+    --border-subtle: rgba(226, 232, 240, 0.9);
+  }
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(156, 163, 175, 0.3);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(156, 163, 175, 0.5);
+}
+
+/* Fresh white fallback safety */
+[data-theme="fresh-white"] {
+  background-color: #F8FAFC !important;
+  color: #0F172A !important;
+}
+
+[data-theme="fresh-white"] body {
+  background-color: #F8FAFC !important;
+  color: #0F172A !important;
+}
+
