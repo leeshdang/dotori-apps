@@ -1,0 +1,41 @@
+Dotori Tools - Dotori PDF Studio (DPF)
+Copyright 2026 Dotori Tools Family (leeshdang@gmail.com)
+
+This product includes software developed at Dotori Tools.
+Licensed under the Apache License, Version 2.0 (the "License").
+
+================================================================================
+Third-Party Open Source Components & License Notices:
+================================================================================
+
+1. pdf-lib
+   - Copyright (c) 2019 Andrew Dillon
+   - License: MIT License (https://github.com/Hopding/pdf-lib)
+
+2. PDF.js (pdfjs-dist)
+   - Copyright 2026 Mozilla Foundation
+   - License: Apache License, Version 2.0 (https://github.com/mozilla/pdf.js)
+
+3. JSZip
+   - Copyright (c) 2009-2026 Stuart Knightley, David Duponchel, Franz Buchinger, António Afonso
+   - License: MIT License (Dual-licensed under MIT or GPL-3.0-or-later, used under MIT) (https://github.com/Stuk/jszip)
+
+4. React & React DOM
+   - Copyright (c) Meta Platforms, Inc. and affiliates.
+   - License: MIT License (https://github.com/facebook/react)
+
+5. Lucide Icons (lucide-react)
+   - Copyright (c) Lucide Project
+   - License: ISC License (https://github.com/lucide-icons/lucide)
+
+6. canvas-confetti
+   - Copyright (c) 2026 Kiril Vatev
+   - License: ISC License (https://github.com/catdad/canvas-confetti)
+
+7. pako
+   - Copyright (C) 2014-2026 Vitaly Puzrin and Andrei Tuputcyn
+   - License: MIT and Zlib License (https://github.com/nodeca/pako)
+
+8. tslib
+   - Copyright (c) Microsoft Corporation.
+   - License: 0BSD License (Zero-Clause BSD)

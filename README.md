@@ -17,6 +17,7 @@
 | **DCB** | **Dotori Clip Board** | React + Vite + WebView2 | 스마트 클립보드 히스토리 및 검색 도구 | [`/DCB`](./DCB) |
 | **DFE** | **Dotori File Explorer** | React + Vite + WebView2 | 탭 브라우징 지원 모던 파일 탐색기 | [`/DFE`](./DFE) |
 | **DCT** | **Dotori Capture** | React + Vite + WebView2 | 고정밀 화면 캡처, 스크롤 캡처 및 주석 에디터 | [`/DCT`](./DCT) |
+| **DPF** | **Dotori PDF Studio** | React + Vite + WebView2 | 초경량 로컬 오프라인 PDF 올인원 유틸리티 (병합/분할/서명/압축) | [`/DPF`](./DPF) |
 
 ---
 
