@@ -1,0 +1,90 @@
+{
+  "name": "dotori-image-converter",
+  "private": true,
+  "version": "1.0.0",
+  "description": "DIC - Dotori Image Converter 100% Lossless & Exact Resolution WebP, AVIF, HEIC to JPG/PNG Converter",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "electron:start": "npm run build && electron .",
+    "electron:build:win": "npm run build && node scripts/build_win_webview2.cjs",
+    "build:win": "npm run build && node scripts/build_win_webview2.cjs",
+    "dist:win": "npm run build && node scripts/build_win_webview2.cjs",
+    "dist": "npm run build && node scripts/build_win_webview2.cjs",
+    "pack": "npm run build && node scripts/build_win_webview2.cjs",
+    "release": "npm run build && node scripts/build_win_webview2.cjs",
+    "win": "npm run build && node scripts/build_win_webview2.cjs"
+  },
+  "build": {
+    "appId": "com.dotori.imageconverter",
+    "productName": "Dotori Image Converter",
+    "nodeGypRebuild": false,
+    "npmRebuild": false,
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/main.cjs",
+      "electron/preload.cjs",
+      "public/icon.png",
+      "build/icon.ico",
+      "build/icon.png"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": true,
+      "include": "build/installer.nsh",
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Dotori Image Converter",
+      "artifactName": "Dotori-ImageConverter-win-x64.exe",
+      "installerLanguages": [
+        "ko_KR",
+        "en_US",
+        "ja_JP",
+        "zh_CN"
+      ],
+      "multiLanguageInstaller": true,
+      "displayLanguageSelector": true
+    },
+    "linux": {
+      "target": "AppImage",
+      "icon": "public/icon.png",
+      "artifactName": "Dotori-ImageConverter-linux.AppImage",
+      "category": "Utility"
+    },
+    "beforeBuild": "scripts/electron_builder_guard.cjs",
+    "beforePack": "scripts/electron_builder_guard.cjs"
+  },
+  "dependencies": {
+    "canvas-confetti": "^1.9.4",
+    "heic2any": "^0.0.4",
+    "jszip": "^3.10.1",
+    "lucide-react": "^0.475.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.0.9",
+    "@types/canvas-confetti": "^1.9.0",
+    "@types/node": "^22.13.5",
+    "@types/react": "^19.0.10",
+    "@types/react-dom": "^19.0.4",
+    "@vitejs/plugin-react": "^4.3.4",
+    "electron": "^44.8.0",
+    "electron-builder": "^26.15.3",
+    "tailwindcss": "^4.0.9",
+    "typescript": "^5.7.3",
+    "vite": "^6.2.0"
+  },
+  "license": "Apache-2.0"
+}
