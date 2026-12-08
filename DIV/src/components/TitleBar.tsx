@@ -46,7 +46,9 @@ import {
   Eye,
   SlidersHorizontal,
   Sparkles,
-  ExternalLink
+  ExternalLink,
+  Palette,
+  Settings
 } from 'lucide-react';
 
 export type SortCriteria = 'name-asc' | 'name-desc' | 'date-asc' | 'date-desc' | 'size-asc' | 'size-desc';
@@ -79,12 +81,15 @@ interface TitleBarProps {
   onToggleCrop?: () => void;
   onResetFilters?: () => void;
   onOpenAbout?: () => void;
+  onOpenSettings?: () => void;
   currentSort?: SortCriteria;
   onSetSort?: (sort: SortCriteria) => void;
   viewMode?: ViewMode;
   onSetViewMode?: (mode: ViewMode) => void;
   isFilmstripVisible?: boolean;
   onToggleFilmstrip?: () => void;
+  isThumbnailGrid?: boolean;
+  onToggleThumbnailGrid?: () => void;
   isHistogramOpen?: boolean;
   onToggleHistogram?: () => void;
   isInfoOpen?: boolean;
@@ -117,12 +122,15 @@ export const TitleBar: React.FC<TitleBarProps> = ({
   onToggleCrop,
   onResetFilters,
   onOpenAbout,
+  onOpenSettings,
   currentSort = 'name-asc',
   onSetSort,
   viewMode = 'fit',
   onSetViewMode,
   isFilmstripVisible = true,
   onToggleFilmstrip,
+  isThumbnailGrid = false,
+  onToggleThumbnailGrid,
   isHistogramOpen = false,
   onToggleHistogram,
   isInfoOpen = false,
@@ -174,9 +182,12 @@ export const TitleBar: React.FC<TitleBarProps> = ({
           }`}
         >
           <img
-            src="/app_icon.svg"
+            src="./icon.png"
             alt="Dotori Icon"
             className="w-5 h-5 rounded shadow-sm shrink-0 transition-transform hover:scale-105"
+            onError={(e) => {
+              (e.target as HTMLImageElement).src = './favicon.png';
+            }}
           />
         </button>
 
@@ -539,6 +550,20 @@ export const TitleBar: React.FC<TitleBarProps> = ({
 
                   <div className="my-1 border-t border-neutral-800/80" />
 
+                  {/* 전체화면 썸네일 그리드 보기 (Enter) */}
+                  <button
+                    onClick={() => {
+                      handleCloseMenu();
+                      onToggleThumbnailGrid?.();
+                    }}
+                    className="w-full px-3 py-1.5 text-left flex items-center justify-between hover:bg-neutral-800 hover:text-white transition-colors cursor-pointer"
+                  >
+                    <span>전체 썸네일 보기</span>
+                    <span className="text-[10px] text-neutral-400">
+                      {isThumbnailGrid ? '해제' : '전환'} (Enter)
+                    </span>
+                  </button>
+
                   {/* 하단 섬네일 스트립 표시/숨김 */}
                   <button
                     onClick={() => {
@@ -547,7 +572,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
                     }}
                     className="w-full px-3 py-1.5 text-left flex items-center justify-between hover:bg-neutral-800 hover:text-white transition-colors cursor-pointer"
                   >
-                    <span>하단 섬네일 목록</span>
+                    <span>하단 섬네일 바</span>
                     <span className="text-[10px] text-neutral-400">{isFilmstripVisible ? '숨기기' : '표시'} (T)</span>
                   </button>
 
@@ -592,16 +617,24 @@ export const TitleBar: React.FC<TitleBarProps> = ({
                   {theme === 'fresh-white' ? 'Fresh white' : '도토리 테마'}
                 </span>
               </div>
-              <div className="grid grid-cols-2 gap-1.5 p-1 bg-black/40 rounded-lg border border-neutral-800">
+              <div
+                className={`grid grid-cols-2 gap-1.5 p-1 rounded-lg border ${
+                  theme === 'fresh-white'
+                    ? 'bg-slate-100 border-slate-200'
+                    : 'bg-black/40 border-neutral-800'
+                }`}
+              >
                 <button
                   onClick={() => onSelectTheme?.('dotori')}
                   className={`flex items-center justify-center gap-1.5 py-1 px-2 rounded text-[11px] font-medium transition ${
                     theme === 'dotori'
                       ? 'bg-amber-600 text-white shadow-sm font-bold'
+                      : theme === 'fresh-white'
+                      ? 'text-slate-600 hover:text-slate-900 hover:bg-white'
                       : 'text-neutral-400 hover:text-white hover:bg-neutral-800'
                   }`}
                 >
-                  <Moon className="w-3 h-3 text-amber-300" />
+                  <Moon className={`w-3 h-3 ${theme === 'dotori' ? 'text-amber-200' : 'text-amber-500'}`} />
                   <span>도토리</span>
                 </button>
                 <button
@@ -612,10 +645,31 @@ export const TitleBar: React.FC<TitleBarProps> = ({
                       : 'text-neutral-400 hover:text-white hover:bg-neutral-800'
                   }`}
                 >
-                  <Sun className="w-3 h-3 text-yellow-300" />
+                  <Sun className={`w-3 h-3 ${theme === 'fresh-white' ? 'text-yellow-200' : 'text-yellow-300'}`} />
                   <span>Fresh white</span>
                 </button>
               </div>
+            </div>
+
+            {/* 3.5. 환경설정 (단축키 및 기본 동작 설정) */}
+            <div className="my-0.5">
+              <button
+                onMouseEnter={() => {
+                  setActiveSubmenu('none');
+                  setActiveViewSubmenu('none');
+                }}
+                onClick={() => {
+                  handleCloseMenu();
+                  onOpenSettings?.();
+                }}
+                className="w-full px-3 py-1.5 text-left flex items-center justify-between hover:bg-neutral-800 hover:text-white transition-colors cursor-pointer group"
+              >
+                <div className="flex items-center gap-2">
+                  <Settings className="w-3.5 h-3.5 text-blue-400 group-hover:rotate-45 transition-transform" />
+                  <span className="font-medium">환경설정 (단축키)</span>
+                </div>
+                <span className="text-[10px] text-neutral-500 font-mono">?</span>
+              </button>
             </div>
 
             {/* 4. About (사이트 링크 및 버전 정보) */}
@@ -660,30 +714,6 @@ export const TitleBar: React.FC<TitleBarProps> = ({
 
       {/* Zone 2: Fast Action Badges & Tools */}
       <div className="flex items-center gap-1.5">
-        {/* Instant Desktop Install (PWA - Zero SDK / Zero Install Barrier for General Users) */}
-        {onInstallApp && (
-          <button
-            onClick={onInstallApp}
-            title="바탕화면 및 작업표시줄에 앱 설치 (SDK/파일 다운로드 없이 클릭 한 번으로 설치)"
-            className="flex items-center gap-1.5 px-2.5 py-1 rounded bg-amber-600/20 hover:bg-amber-600/30 text-amber-400 border border-amber-500/30 font-medium transition-colors cursor-pointer"
-          >
-            <MonitorDown className="w-3.5 h-3.5" />
-            <span className="hidden md:inline">바탕화면 앱 설치</span>
-            <span className="md:hidden">앱 설치</span>
-          </button>
-        )}
-
-        {/* C# WPF Studio & EXE Builder Launcher */}
-        <button
-          onClick={onOpenWpfStudio}
-          title="일반 사용자 배포용 DotoriImageViewer.exe 빌드 가이드 및 C# WPF 솔루션 열기"
-          className="flex items-center gap-1.5 px-2.5 py-1 rounded bg-blue-600/20 hover:bg-blue-600/30 text-blue-400 border border-blue-500/30 font-medium transition-colors cursor-pointer"
-        >
-          <Code2 className="w-3.5 h-3.5" />
-          <span className="hidden md:inline">C# WPF (.EXE 빌드)</span>
-          <span className="md:hidden">.EXE 빌드</span>
-        </button>
-
         {/* Quick Slideshow Button */}
         <button
           onClick={onStartSlideshow}
@@ -706,10 +736,10 @@ export const TitleBar: React.FC<TitleBarProps> = ({
           <span className="hidden lg:inline">편집</span>
         </button>
 
-        {/* Shortcuts Guide */}
+        {/* Shortcuts Settings */}
         <button
           onClick={onOpenShortcuts}
-          title="단축키 안내 (?)"
+          title="환경설정 / 단축키 설정"
           className="p-1.5 rounded hover:bg-neutral-800 text-neutral-400 hover:text-neutral-200 transition-colors cursor-pointer"
         >
           <HelpCircle className="w-3.5 h-3.5" />
@@ -727,7 +757,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
         {/* Fullscreen Toggle */}
         <button
           onClick={onToggleFullscreen}
-          title="전체화면 (F11)"
+          title="전체화면 (F / F11)"
           className="p-1.5 rounded hover:bg-neutral-800 text-neutral-400 hover:text-neutral-200 transition-colors cursor-pointer hidden sm:block"
         >
           {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
@@ -737,20 +767,31 @@ export const TitleBar: React.FC<TitleBarProps> = ({
       {/* Zone 3: Windows 11 Native Window Chrome (Minimize, Maximize, Close) */}
       <div className="flex items-center -mr-3 h-full">
         <button
-          className="w-11 h-full flex items-center justify-center hover:bg-neutral-800 text-neutral-400 hover:text-neutral-200 transition-colors"
+          onClick={() => {
+            const w = window as any;
+            if (w.dotoriNative?.minimizeWindow) w.dotoriNative.minimizeWindow();
+            else if (w.electronAPI?.minimizeApp) w.electronAPI.minimizeApp();
+          }}
+          className="w-11 h-full flex items-center justify-center hover:bg-neutral-800 text-neutral-400 hover:text-neutral-200 transition-colors cursor-pointer"
           title="최소화"
         >
           <Minus className="w-3.5 h-3.5" />
         </button>
         <button
           onClick={onToggleFullscreen}
-          className="w-11 h-full flex items-center justify-center hover:bg-neutral-800 text-neutral-400 hover:text-neutral-200 transition-colors"
-          title={isFullscreen ? '이전 크기로 복원' : '최대화'}
+          className="w-11 h-full flex items-center justify-center hover:bg-neutral-800 text-neutral-400 hover:text-neutral-200 transition-colors cursor-pointer"
+          title={isFullscreen ? '이전 크기로 복원' : '전체화면 / 최대화'}
         >
           <Square className="w-3 h-3" />
         </button>
         <button
-          className="w-11 h-full flex items-center justify-center hover:bg-red-600 hover:text-white text-neutral-400 transition-colors"
+          onClick={() => {
+            const w = window as any;
+            if (w.dotoriNative?.closeWindow) w.dotoriNative.closeWindow();
+            else if (w.electronAPI?.closeApp) w.electronAPI.closeApp();
+            else window.close();
+          }}
+          className="w-11 h-full flex items-center justify-center hover:bg-red-600 hover:text-white text-neutral-400 transition-colors cursor-pointer"
           title="닫기"
         >
           <X className="w-3.5 h-3.5" />

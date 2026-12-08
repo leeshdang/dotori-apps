@@ -9,6 +9,7 @@ const APP_VERSION = `DZP-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now
 
 export default defineConfig(() => {
   return {
+    root: __dirname,
     base: './',
     define: {
       __APP_VERSION__: JSON.stringify(APP_VERSION),

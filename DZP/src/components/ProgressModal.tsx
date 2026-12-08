@@ -33,12 +33,11 @@ export const ProgressModal: React.FC<ProgressModalProps> = ({
   onClose,
   lang,
 }) => {
-  if (!isOpen) return null;
   const t = translations[lang];
   const isLight = theme === 'fresh-white';
 
   useEffect(() => {
-    if (isCompleted && !isError) {
+    if (isOpen && isCompleted && !isError) {
       try {
         confetti({
           particleCount: 80,
@@ -48,7 +47,9 @@ export const ProgressModal: React.FC<ProgressModalProps> = ({
         });
       } catch {}
     }
-  }, [isCompleted, isError]);
+  }, [isOpen, isCompleted, isError]);
+
+  if (!isOpen) return null;
 
   const handleOpenFolder = () => {
     if (window.electronAPI && resultPath) {
@@ -57,7 +58,10 @@ export const ProgressModal: React.FC<ProgressModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 animate-in fade-in duration-150">
+    <div
+      style={{ backgroundColor: isLight ? 'rgba(15, 23, 42, 0.45)' : 'rgba(0, 0, 0, 0.75)' }}
+      className="fixed inset-0 z-50 flex items-center justify-center backdrop-blur-sm p-4 animate-in fade-in duration-150"
+    >
       <div className={`w-full max-w-md rounded-3xl p-6 sm:p-8 shadow-2xl relative flex flex-col text-center transition-colors duration-150 ${
         isLight
           ? 'bg-white border border-slate-200 text-slate-800 shadow-slate-300/50'

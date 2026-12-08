@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Dotori MP3 Player</string>
+    <string name="title_activity_main">Dotori MP3 Player</string>
+    <string name="package_name">com.dotori.mp3player</string>
+    <string name="custom_url_scheme">com.dotori.mp3player</string>
+</resources>

@@ -12,7 +12,7 @@ function dotoriHookInstallLang(win, extraKeys) {
       "(function(){try{if(localStorage.getItem('dotori_lang_installed')==='" + lang + "')return false;" +
       keys + ".forEach(function(k){localStorage.setItem(k,'" + lang + "')});" +
       "localStorage.setItem('dotori_lang_installed','" + lang + "');return true;}catch(e){return false;}})()"
-    ).then((changed) => { if (changed) win.webContents.reload(); }).catch(() => {});
+    ).then((changed) => { if (changed) win.webContents.reload(); }).catch(() => { });
   });
 }
 
@@ -151,8 +151,8 @@ function createWindow() {
     mainWindow.loadURL(process.env.VITE_DEV_SERVER_URL);
   } else {
     const indexPath = path.join(__dirname, '../dist/index.html');
-      dotoriHookInstallLang(mainWindow);
-  mainWindow.loadFile(indexPath);
+    dotoriHookInstallLang(mainWindow);
+    mainWindow.loadFile(indexPath);
   }
 
   mainWindow.webContents.once('did-finish-load', () => {
@@ -234,15 +234,18 @@ ipcMain.handle('dialog:select-extract-dir', async (event, defaultPath) => {
 });
 
 // 2. Open Archive and List items
-ipcMain.handle('archive:list', async (event, archivePath) => {
+ipcMain.handle('archive:list', async (event, archivePath, password = '') => {
   return new Promise((resolve, reject) => {
     const bin7z = get7zPath();
     if (!fs.existsSync(archivePath)) {
       return reject(new Error('파일이 존재하지 않습니다: ' + archivePath));
     }
 
-    const args = ['l', '-slt', '-sccUTF-8', archivePath];
-    const proc = spawn(bin7z, args, { windowsHide: true });
+    const args = ['l', '-slt', '-sccUTF-8'];
+    if (password) args.push(`-p${password}`);
+    args.push('--');
+    args.push(archivePath);
+    const proc = spawn(bin7z, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
     let stdoutData = '';
     let stderrData = '';
 
@@ -284,13 +287,14 @@ ipcMain.handle('archive:list', async (event, archivePath) => {
         }
 
         if (item.Path && item.Path !== archivePath) {
-          const isDir = item.Folder === '+' || item.Attributes?.includes('D');
+          const isDir = item.Folder === '+' || item.Attributes?.includes('D') || item.Path.endsWith('\\') || item.Path.endsWith('/');
+          const normPath = item.Path.replace(/\\/g, '/').replace(/\/+$/, '');
           const size = parseInt(item.Size || '0', 10);
           const packedSize = parseInt(item.PackedSize || '0', 10);
 
           items.push({
-            path: item.Path.replace(/\\/g, '/'),
-            name: path.basename(item.Path),
+            path: normPath,
+            name: path.posix.basename(normPath),
             isDir,
             size,
             packedSize,
@@ -324,6 +328,7 @@ ipcMain.handle('archive:compress', async (event, options) => {
     compressionLevel = 5,
     splitSize = 'none',
     password = '',
+    encryptionMethod = 'aes256',
     encryptHeader = false,
     cpuThreads = 0,
   } = options;
@@ -383,6 +388,9 @@ ipcMain.handle('archive:compress', async (event, options) => {
     // Password & Header encryption
     if (password) {
       args.push(`-p${password}`);
+      if (format === 'zip') {
+        args.push(encryptionMethod === 'zipcrypto' ? '-mem=ZipCrypto' : '-mem=AES256');
+      }
       if (format === '7z' && encryptHeader) {
         args.push('-mhe=on');
       }
@@ -394,7 +402,7 @@ ipcMain.handle('archive:compress', async (event, options) => {
     // Sources via UTF-8 List file
     args.push(`@${listFilePath}`);
 
-    const proc = spawn(bin7z, args, { windowsHide: true });
+    const proc = spawn(bin7z, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
     currentChildProcess = proc;
 
     let lastProgress = 0;
@@ -419,7 +427,7 @@ ipcMain.handle('archive:compress', async (event, options) => {
     proc.stderr.on('data', chunk => { stderrMsg += chunk.toString('utf8'); });
 
     const cleanup = () => {
-      try { if (fs.existsSync(listFilePath)) fs.unlinkSync(listFilePath); } catch {}
+      try { if (fs.existsSync(listFilePath)) fs.unlinkSync(listFilePath); } catch { }
     };
 
     proc.on('close', code => {
@@ -474,9 +482,10 @@ ipcMain.handle('archive:extract', async (event, options) => {
     args.push('-mmt=on');
 
     // Archive path
+    args.push('--');
     args.push(archivePath);
 
-    const proc = spawn(bin7z, args, { windowsHide: true });
+    const proc = spawn(bin7z, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
     currentChildProcess = proc;
 
     let lastProgress = 0;
@@ -535,9 +544,10 @@ ipcMain.handle('archive:test', async (event, archivePath, password = '') => {
     const bin7z = get7zPath();
     const args = ['t', '-sccUTF-8', '-y'];
     if (password) args.push(`-p${password}`);
+    args.push('--');
     args.push(archivePath);
 
-    const proc = spawn(bin7z, args, { windowsHide: true });
+    const proc = spawn(bin7z, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
     let stdout = '';
     let stderr = '';
 
@@ -554,19 +564,31 @@ ipcMain.handle('archive:test', async (event, archivePath, password = '') => {
   });
 });
 
+const BLOCKED_PREVIEW_EXTS = new Set([
+  '.exe', '.bat', '.cmd', '.com', '.msi', '.msp', '.ps1', '.psm1', '.vbs', '.vbe',
+  '.js', '.jse', '.wsf', '.wsh', '.scr', '.pif', '.hta', '.lnk', '.reg', '.dll',
+  '.cpl', '.jar', '.inf', '.msc', '.vb', '.vba'
+]);
+
 // 7. Preview a specific file inside archive
 ipcMain.handle('archive:preview-file', async (event, { archivePath, itemPath, password = '' }) => {
+  const itemExt = path.extname(itemPath || '').toLowerCase();
+  if (itemExt && BLOCKED_PREVIEW_EXTS.has(itemExt)) {
+    throw new Error(`보안상 실행 파일 또는 스크립트(${itemExt})는 미리보기로 바로 실행할 수 없습니다. 압축을 푼 뒤 안전한지 확인하고 실행해 주세요.`);
+  }
+
   const tempDir = path.join(os.tmpdir(), 'dotorizip_preview', Date.now().toString());
   fs.mkdirSync(tempDir, { recursive: true });
 
   const bin7z = get7zPath();
   const args = ['e', '-y', '-sccUTF-8', `-o${tempDir}`];
   if (password) args.push(`-p${password}`);
+  args.push('--');
   args.push(archivePath);
   args.push(itemPath);
 
   return new Promise((resolve, reject) => {
-    const proc = spawn(bin7z, args, { windowsHide: true });
+    const proc = spawn(bin7z, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
     proc.on('close', code => {
       if (code === 0) {
         const extractedFile = path.join(tempDir, path.basename(itemPath));
@@ -581,6 +603,13 @@ ipcMain.handle('archive:preview-file', async (event, { archivePath, itemPath, pa
       }
     });
   });
+});
+
+app.on('before-quit', () => {
+  try {
+    const previewRoot = path.join(os.tmpdir(), 'dotorizip_preview');
+    if (fs.existsSync(previewRoot)) fs.rmSync(previewRoot, { recursive: true, force: true });
+  } catch {}
 });
 
 // 8. Open folder in Explorer
@@ -660,7 +689,7 @@ ipcMain.handle('reg:install', async () => {
 ipcMain.handle('reg:uninstall', async () => {
   try {
     const runReg = (cmd) => {
-      try { execSync(cmd, { stdio: 'ignore' }); } catch {}
+      try { execSync(cmd, { stdio: 'ignore' }); } catch { }
     };
 
     runReg('reg delete "HKCU\\Software\\Classes\\*\\shell\\DotoriZip.Compress" /f');

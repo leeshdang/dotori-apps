@@ -28,6 +28,7 @@ export interface CompressOptions {
   compressionLevel: number; // 0, 1, 5, 7, 9
   splitSize: string; // 'none' | '10m' | '25m' | '100m' | '650m' | '700m' | '4700m' | '8500m' | custom
   password?: string;
+  encryptionMethod?: 'aes256' | 'zipcrypto';
   encryptHeader?: boolean;
   cpuThreads?: number;
 }
@@ -49,7 +50,7 @@ export interface SystemInfo {
 }
 
 export interface CliActionData {
-  mode: 'normal' | 'compress' | 'quick-zip' | 'quick-7z' | 'extract' | 'extract-here' | 'extract-to-folder' | 'open';
+  mode: 'normal' | 'compress' | 'compress-dialog' | 'quick-zip' | 'quick-7z' | 'extract' | 'extract-here' | 'extract-to-folder' | 'open';
   targets: string[];
 }
 
@@ -62,7 +63,7 @@ declare global {
       openFolder: () => Promise<string[]>;
       saveArchive: (options: { defaultName?: string; ext?: string }) => Promise<string | undefined>;
       selectExtractDir: (defaultPath?: string) => Promise<string | null>;
-      listArchive: (archivePath: string) => Promise<{ info: ArchiveInfo; items: ArchiveItem[] }>;
+      listArchive: (archivePath: string, password?: string) => Promise<{ info: ArchiveInfo; items: ArchiveItem[] }>;
       compress: (options: CompressOptions) => Promise<{ success: boolean; targetPath: string }>;
       extract: (options: ExtractOptions) => Promise<{ success: boolean; outputDir: string }>;
       testArchive: (archivePath: string, password?: string) => Promise<{ success: boolean; message: string }>;

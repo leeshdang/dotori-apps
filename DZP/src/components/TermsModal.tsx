@@ -75,7 +75,8 @@ export const TermsModal: React.FC<TermsModalProps> = ({
 
           <h3 className={`text-sm font-semibold ${isLight ? 'text-slate-900' : 'text-white'}`}>[오픈소스 라이선스 고지]</h3>
           <p>
-            본 프로그램은 Igor Pavlov의 7-Zip(GNU LGPL) 엔진 기술을 기반으로 컴파일 및 연동되었으며, 모든 압축/해제 알고리즘은 상업적/비상업적 용도 모두에서 무료로 자유롭게 사용하실 수 있습니다.
+            본 프로그램은 Igor Pavlov의 7-Zip(https://www.7-zip.org/) 원본 바이너리(7z.exe, 7z.dll)를 외부 프로세스로 연동하여 사용합니다.
+            7-Zip은 GNU LGPL v2.1+ 라이선스를 따르며, 7z.dll 내부에는 unRAR 제한 조항(Alexander Roshal — RAR 압축 알고리즘 재구현 금지), BSD 3-clause(Apple LZFSE, Facebook ZSTD), BSD 2-clause(Yann Collet XXH64) 구성 요소가 포함되어 있습니다. 전체 라이선스 원문은 설치 폴더의 bin/7z-License.txt 및 NOTICE 파일에서 확인하실 수 있습니다.
           </p>
 
           <div className={`pt-2 border-t text-[11px] ${isLight ? 'border-slate-200 text-slate-500' : 'border-white/10 text-gray-400'}`}>
@@ -87,16 +88,16 @@ export const TermsModal: React.FC<TermsModalProps> = ({
           {isFirstLaunch ? (
             <button
               onClick={onAgree}
-              className="glow-btn w-full py-3 rounded-xl text-sm font-bold text-white transition cursor-pointer shadow-lg shadow-pink-500/25"
+              className="glow-btn px-6 py-2.5 rounded-xl text-sm font-bold text-white transition cursor-pointer shadow-lg shadow-pink-500/25"
             >
-              {t.agreeAndStart}
+              {t.agreeAndStart || t.termsAgree || '동의하고 시작하기'}
             </button>
           ) : (
             <button
               onClick={onClose}
-              className="glow-btn px-6 py-2.5 rounded-xl text-xs font-bold text-white transition cursor-pointer"
+              className="glow-btn px-6 py-2.5 rounded-xl text-sm font-bold text-white transition cursor-pointer shadow-lg shadow-pink-500/25"
             >
-              {t.confirm}
+              {t.confirm || '확인'}
             </button>
           )}
         </div>

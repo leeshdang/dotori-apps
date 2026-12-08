@@ -36,10 +36,33 @@ import {
   Download,
   Sparkles,
   Plus,
-  Layers
+  HelpCircle,
+  Sun,
+  Moon,
+  Maximize2,
+  Minimize2,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp
 } from 'lucide-react';
+import { DotoriMenuButton, DotoriMenuButtonProps } from './DotoriMenuButton';
 
 interface ToolbarProps {
+  theme?: 'dotori' | 'fresh-white';
+  onToggleTheme?: () => void;
+  onOpenShortcuts?: () => void;
+  onToggleFullscreen?: () => void;
+  isFullscreen?: boolean;
+  onOpenFileClick?: () => void;
+  onOpenFolderClick?: () => void;
+  canGoBackFolder?: boolean;
+  canGoForwardFolder?: boolean;
+  canGoUpFolder?: boolean;
+  upFolderTitle?: string;
+  onFolderBack?: () => void;
+  onFolderForward?: () => void;
+  onFolderUp?: () => void;
+  menuProps?: DotoriMenuButtonProps;
   currentIndex: number;
   totalImages: number;
   zoomPercent: number;
@@ -73,6 +96,21 @@ interface ToolbarProps {
 }
 
 export const Toolbar: React.FC<ToolbarProps> = ({
+  theme = 'fresh-white',
+  onToggleTheme,
+  onOpenShortcuts,
+  onToggleFullscreen,
+  isFullscreen = false,
+  onOpenFileClick,
+  onOpenFolderClick,
+  canGoBackFolder = false,
+  canGoForwardFolder = false,
+  canGoUpFolder = false,
+  upFolderTitle = '상위 폴더로 이동',
+  onFolderBack,
+  onFolderForward,
+  onFolderUp,
+  menuProps,
   currentIndex,
   totalImages,
   zoomPercent,
@@ -106,13 +144,27 @@ export const Toolbar: React.FC<ToolbarProps> = ({
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const folderInputRef = useRef<HTMLInputElement>(null);
+  const isLight = theme === 'fresh-white';
+  const btnHoverCls = isLight
+    ? 'hover:bg-slate-100 text-slate-700 hover:text-slate-950'
+    : 'hover:bg-neutral-800 text-neutral-300';
+  const dividerCls = isLight ? 'h-4 w-px bg-slate-200 mx-1' : 'h-4 w-px bg-neutral-800 mx-1';
 
   return (
-    <div className="w-full h-11 border-b border-neutral-800 bg-neutral-900/90 mica-backdrop px-2 flex items-center justify-between overflow-x-auto text-xs z-30 scrollbar-none">
+    <div
+      className={`w-full h-11 border-b px-2 flex items-center justify-between overflow-x-auto text-xs z-30 scrollbar-none ${
+        isLight
+          ? 'border-slate-200 bg-white/95 text-slate-800 shadow-xs'
+          : 'border-neutral-800 bg-neutral-900/90 mica-backdrop text-neutral-200'
+      }`}
+    >
       <input
         type="file"
         ref={fileInputRef}
-        onChange={(e) => onOpenFiles(e.target.files)}
+        onChange={(e) => {
+          onOpenFiles(e.target.files);
+          e.target.value = '';
+        }}
         multiple
         accept="image/*,.heic,.avif"
         className="hidden"
@@ -120,27 +172,89 @@ export const Toolbar: React.FC<ToolbarProps> = ({
       <input
         type="file"
         ref={folderInputRef}
-        onChange={(e) => onOpenFiles(e.target.files)}
+        onChange={(e) => {
+          onOpenFiles(e.target.files);
+          e.target.value = '';
+        }}
         // @ts-expect-error webkitdirectory is standard in Chromium browsers
         webkitdirectory=""
         className="hidden"
       />
 
-      {/* Left Group: Open Files & Navigation */}
+      {/* Left Group: Hamburger Menu, Folder History & Up, Open Files & Navigation */}
       <div className="flex items-center gap-1 shrink-0">
+        <DotoriMenuButton theme={theme} {...menuProps} />
+
+        <div className={dividerCls} />
+
+        {/* Folder Back / Forward / Up Navigation */}
         <button
-          onClick={() => fileInputRef.current?.click()}
+          type="button"
+          onClick={onFolderBack}
+          disabled={!canGoBackFolder}
+          title="이전 폴더"
+          className={`p-1.5 rounded transition-colors ${
+            canGoBackFolder
+              ? `cursor-pointer ${btnHoverCls}`
+              : isLight
+                ? 'text-slate-300 opacity-50 cursor-not-allowed'
+                : 'text-neutral-600 opacity-45 cursor-not-allowed'
+          }`}
+        >
+          <ArrowLeft className="w-4 h-4" />
+        </button>
+
+        <button
+          type="button"
+          onClick={onFolderForward}
+          disabled={!canGoForwardFolder}
+          title="이후 폴더"
+          className={`p-1.5 rounded transition-colors ${
+            canGoForwardFolder
+              ? `cursor-pointer ${btnHoverCls}`
+              : isLight
+                ? 'text-slate-300 opacity-50 cursor-not-allowed'
+                : 'text-neutral-600 opacity-45 cursor-not-allowed'
+          }`}
+        >
+          <ArrowRight className="w-4 h-4" />
+        </button>
+
+        <button
+          type="button"
+          onClick={onFolderUp}
+          disabled={!canGoUpFolder}
+          title={upFolderTitle}
+          className={`p-1.5 rounded transition-colors ${
+            canGoUpFolder
+              ? `cursor-pointer ${btnHoverCls}`
+              : isLight
+                ? 'text-slate-300 opacity-50 cursor-not-allowed'
+                : 'text-neutral-600 opacity-45 cursor-not-allowed'
+          }`}
+        >
+          <ArrowUp className="w-4 h-4" />
+        </button>
+
+        <div className={dividerCls} />
+
+        <button
+          onClick={() => (onOpenFileClick ? onOpenFileClick() : fileInputRef.current?.click())}
           title="파일 열기 (Ctrl+O)"
-          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded hover:bg-neutral-800 text-neutral-200 transition-colors cursor-pointer"
+          className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded transition-colors cursor-pointer ${btnHoverCls}`}
         >
           <FolderOpen className="w-4 h-4 text-blue-400" />
           <span className="font-medium hidden sm:inline">열기</span>
         </button>
 
         <button
-          onClick={() => folderInputRef.current?.click()}
+          onClick={() => (onOpenFolderClick ? onOpenFolderClick() : folderInputRef.current?.click())}
           title="폴더 단위로 열기"
-          className="px-2 py-1.5 rounded hover:bg-neutral-800 text-neutral-400 hover:text-neutral-200 transition-colors cursor-pointer hidden md:flex items-center gap-1"
+          className={`px-2 py-1.5 rounded transition-colors cursor-pointer hidden md:flex items-center gap-1 ${
+            isLight
+              ? 'hover:bg-slate-100 text-slate-600 hover:text-slate-900'
+              : 'hover:bg-neutral-800 text-neutral-400 hover:text-neutral-200'
+          }`}
         >
           <Plus className="w-3.5 h-3.5" />
           <span>폴더</span>
@@ -149,25 +263,29 @@ export const Toolbar: React.FC<ToolbarProps> = ({
         <button
           onClick={onLoadSamples}
           title="고화질 샘플 갤러리 로드"
-          className="px-2 py-1.5 rounded hover:bg-neutral-800 text-amber-400 hover:text-amber-300 transition-colors cursor-pointer flex items-center gap-1"
+          className={`px-2 py-1.5 rounded transition-colors cursor-pointer flex items-center gap-1 ${
+            isLight
+              ? 'hover:bg-amber-50 text-amber-600 hover:text-amber-700'
+              : 'hover:bg-neutral-800 text-amber-400 hover:text-amber-300'
+          }`}
         >
           <Sparkles className="w-3.5 h-3.5" />
           <span className="hidden lg:inline">샘플</span>
         </button>
 
-        <div className="h-4 w-px bg-neutral-800 mx-1" />
+        <div className={dividerCls} />
 
         {/* Previous & Next */}
         <button
           onClick={onPrevious}
           disabled={totalImages <= 1}
           title="이전 이미지 (Left Arrow)"
-          className="p-1.5 rounded hover:bg-neutral-800 disabled:opacity-40 text-neutral-300 transition-colors cursor-pointer"
+          className={`p-1.5 rounded disabled:opacity-40 transition-colors cursor-pointer ${btnHoverCls}`}
         >
           <ChevronLeft className="w-4 h-4" />
         </button>
 
-        <span className="px-1 text-[11px] font-mono tabular-nums text-neutral-400">
+        <span className={`px-1 text-[11px] font-mono tabular-nums ${isLight ? 'text-slate-500' : 'text-neutral-400'}`}>
           {totalImages > 0 ? `${currentIndex + 1}/${totalImages}` : '0/0'}
         </span>
 
@@ -175,7 +293,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
           onClick={onNext}
           disabled={totalImages <= 1}
           title="다음 이미지 (Right Arrow / Space)"
-          className="p-1.5 rounded hover:bg-neutral-800 disabled:opacity-40 text-neutral-300 transition-colors cursor-pointer"
+          className={`p-1.5 rounded disabled:opacity-40 transition-colors cursor-pointer ${btnHoverCls}`}
         >
           <ChevronRight className="w-4 h-4" />
         </button>
@@ -186,7 +304,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
         <button
           onClick={onZoomOut}
           title="축소 (-)"
-          className="p-1.5 rounded hover:bg-neutral-800 text-neutral-300 transition-colors cursor-pointer"
+          className={`p-1.5 rounded transition-colors cursor-pointer ${btnHoverCls}`}
         >
           <ZoomOut className="w-4 h-4" />
         </button>
@@ -194,7 +312,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
         <button
           onClick={onResetZoom}
           title="원본 크기 (100% / 0)"
-          className="px-2 py-1 rounded hover:bg-neutral-800 text-neutral-300 font-mono text-[11px] transition-colors cursor-pointer"
+          className={`px-2 py-1 rounded font-mono text-[11px] transition-colors cursor-pointer ${btnHoverCls}`}
         >
           {Math.round(zoomPercent)}%
         </button>
@@ -202,18 +320,18 @@ export const Toolbar: React.FC<ToolbarProps> = ({
         <button
           onClick={onZoomIn}
           title="확대 (+)"
-          className="p-1.5 rounded hover:bg-neutral-800 text-neutral-300 transition-colors cursor-pointer"
+          className={`p-1.5 rounded transition-colors cursor-pointer ${btnHoverCls}`}
         >
           <ZoomIn className="w-4 h-4" />
         </button>
 
-        <div className="h-4 w-px bg-neutral-800 mx-1" />
+        <div className={dividerCls} />
 
         {/* Rotate & Flip */}
         <button
           onClick={onRotateLeft}
           title="반시계 90° 회전"
-          className="p-1.5 rounded hover:bg-neutral-800 text-neutral-300 transition-colors cursor-pointer"
+          className={`p-1.5 rounded transition-colors cursor-pointer ${btnHoverCls}`}
         >
           <RotateCcw className="w-3.5 h-3.5" />
         </button>
@@ -221,7 +339,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
         <button
           onClick={onRotateRight}
           title="시계 90° 회전"
-          className="p-1.5 rounded hover:bg-neutral-800 text-neutral-300 transition-colors cursor-pointer"
+          className={`p-1.5 rounded transition-colors cursor-pointer ${btnHoverCls}`}
         >
           <RotateCw className="w-3.5 h-3.5" />
         </button>
@@ -229,7 +347,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
         <button
           onClick={onFlipHorizontal}
           title="좌우 반전"
-          className="p-1.5 rounded hover:bg-neutral-800 text-neutral-300 transition-colors cursor-pointer hidden sm:block"
+          className={`p-1.5 rounded transition-colors cursor-pointer hidden sm:block ${btnHoverCls}`}
         >
           <FlipHorizontal className="w-3.5 h-3.5" />
         </button>
@@ -237,7 +355,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
         <button
           onClick={onFlipVertical}
           title="상하 반전"
-          className="p-1.5 rounded hover:bg-neutral-800 text-neutral-300 transition-colors cursor-pointer hidden md:block"
+          className={`p-1.5 rounded transition-colors cursor-pointer hidden md:block ${btnHoverCls}`}
         >
           <FlipVertical className="w-3.5 h-3.5" />
         </button>
@@ -247,9 +365,9 @@ export const Toolbar: React.FC<ToolbarProps> = ({
       <div className="flex items-center gap-1 shrink-0">
         <button
           onClick={onToggleCrop}
-          title="자르기 도구 (C)"
+          title="영역 지정 자르기 (C) — 드래그하여 영역 선택 후 적용"
           className={`p-1.5 rounded transition-colors cursor-pointer ${
-            isCropActive ? 'bg-blue-600 text-white' : 'hover:bg-neutral-800 text-neutral-300'
+            isCropActive ? 'bg-blue-600 text-white' : btnHoverCls
           }`}
         >
           <Crop className="w-3.5 h-3.5" />
@@ -257,9 +375,9 @@ export const Toolbar: React.FC<ToolbarProps> = ({
 
         <button
           onClick={onToggleCompare}
-          title="A/B 분할 비교 (원본 vs 편집본)"
+          title="원본 / 편집본 좌우 분할 비교 (파란 선 드래그)"
           className={`p-1.5 rounded transition-colors cursor-pointer hidden sm:block ${
-            isCompareActive ? 'bg-blue-600 text-white' : 'hover:bg-neutral-800 text-neutral-300'
+            isCompareActive ? 'bg-blue-600 text-white' : btnHoverCls
           }`}
         >
           <Eye className="w-3.5 h-3.5" />
@@ -269,7 +387,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
           onClick={onToggleLoupe}
           title="색상 스포이드 / 10배율 돋보기 (P)"
           className={`p-1.5 rounded transition-colors cursor-pointer hidden sm:block ${
-            isLoupeActive ? 'bg-blue-600 text-white' : 'hover:bg-neutral-800 text-neutral-300'
+            isLoupeActive ? 'bg-blue-600 text-white' : btnHoverCls
           }`}
         >
           <Pipette className="w-3.5 h-3.5" />
@@ -279,7 +397,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
           onClick={onToggleHistogram}
           title="RGB 히스토그램 토글 (H)"
           className={`p-1.5 rounded transition-colors cursor-pointer hidden md:block ${
-            isHistogramOpen ? 'bg-blue-600 text-white' : 'hover:bg-neutral-800 text-neutral-300'
+            isHistogramOpen ? 'bg-blue-600 text-white' : btnHoverCls
           }`}
         >
           <BarChart2 className="w-3.5 h-3.5" />
@@ -289,7 +407,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
           onClick={onToggleInfo}
           title="이미지 세부 정보 및 EXIF (I)"
           className={`p-1.5 rounded transition-colors cursor-pointer ${
-            isInfoOpen ? 'bg-blue-600 text-white' : 'hover:bg-neutral-800 text-neutral-300'
+            isInfoOpen ? 'bg-blue-600 text-white' : btnHoverCls
           }`}
         >
           <Info className="w-3.5 h-3.5" />
@@ -299,23 +417,48 @@ export const Toolbar: React.FC<ToolbarProps> = ({
           onClick={onToggleEdit}
           title="편집 사이드바 (E)"
           className={`flex items-center gap-1 px-2.5 py-1.5 rounded transition-colors cursor-pointer font-medium ${
-            isEditOpen ? 'bg-blue-600 text-white' : 'hover:bg-neutral-800 text-neutral-300'
+            isEditOpen ? 'bg-blue-600 text-white' : btnHoverCls
           }`}
         >
           <Sliders className="w-3.5 h-3.5" />
           <span className="hidden sm:inline">편집기</span>
         </button>
 
+        <div className={dividerCls} />
+
         <button
-          onClick={onOpenBatchProcess}
-          title="라이브러리 전체/선택 이미지에 현재 필터 및 회전 일괄 적용 (B)"
-          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded hover:bg-neutral-800 text-blue-400 hover:text-blue-300 font-medium transition-colors cursor-pointer"
+          onClick={onStartSlideshow}
+          title="슬라이드쇼 시작 (F5 / Space)"
+          className={`p-1.5 rounded transition-colors cursor-pointer ${btnHoverCls}`}
         >
-          <Layers className="w-3.5 h-3.5 text-blue-400" />
-          <span className="hidden sm:inline">일괄 처리</span>
+          <Play className="w-3.5 h-3.5 text-emerald-500" />
         </button>
 
-        <div className="h-4 w-px bg-neutral-800 mx-1" />
+        <button
+          onClick={onOpenShortcuts}
+          title="환경설정 / 단축키 설정"
+          className={`p-1.5 rounded transition-colors cursor-pointer ${btnHoverCls}`}
+        >
+          <HelpCircle className="w-3.5 h-3.5" />
+        </button>
+
+        <button
+          onClick={onToggleTheme}
+          title={isLight ? '도토리 테마로 전환' : 'Fresh white 테마로 전환'}
+          className={`p-1.5 rounded transition-colors cursor-pointer ${btnHoverCls}`}
+        >
+          {isLight ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5" />}
+        </button>
+
+        <button
+          onClick={onToggleFullscreen}
+          title="전체화면 (F / F11)"
+          className={`p-1.5 rounded transition-colors cursor-pointer hidden sm:block ${btnHoverCls}`}
+        >
+          {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+        </button>
+
+        <div className={dividerCls} />
 
         <button
           onClick={onOpenExport}

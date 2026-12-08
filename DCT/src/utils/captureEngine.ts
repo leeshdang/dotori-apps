@@ -21,12 +21,63 @@ export interface CaptureResult {
   title: string;
 }
 
+export interface RegionCaptureResult extends CaptureResult {
+  cancelled?: boolean;
+}
+
 /**
- * Capture screen, window, or monitor using the standard Screen Capture API
+ * Direct desktop drag-and-drop region capture (WebView2 DotoriHost only)
+ * Keeps the DCT app completely unchanged while showing a crosshair coordinate pointer across the live desktop.
+ */
+export async function captureRegionNative(): Promise<RegionCaptureResult | null> {
+  const native = (window as any).dotoriNative;
+  if (!native || typeof native.captureRegionNative !== 'function') {
+    return null;
+  }
+
+  const res = await native.captureRegionNative();
+  if (res?.cancelled) {
+    return { cancelled: true, dataUrl: '', width: 0, height: 0, title: '' };
+  }
+
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const timestamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+  return {
+    dataUrl: res.dataUrl,
+    width: res.width || 0,
+    height: res.height || 0,
+    title: `DotoriCapture_${timestamp}`,
+  };
+}
+
+/**
+ * Capture screen, window, or monitor
+ * When running in WebView2 DotoriHost, uses direct native GDI screen capture without browser prompts!
  */
 export async function captureDisplayMedia(
   preferCurrentTab: boolean = false
 ): Promise<CaptureResult> {
+  const native = (window as any).dotoriNative;
+  if (native && typeof native.captureScreenNative === 'function' && !preferCurrentTab) {
+    try {
+      const res = await native.captureScreenNative();
+      if (res && res.dataUrl) {
+        const now = new Date();
+        const pad = (n: number) => String(n).padStart(2, '0');
+        const timestamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+        return {
+          dataUrl: res.dataUrl,
+          width: res.width || window.screen.width,
+          height: res.height || window.screen.height,
+          title: `DotoriCapture_${timestamp}`,
+        };
+      }
+    } catch (nativeErr) {
+      console.warn('Native capture failed, falling back to WebRTC API:', nativeErr);
+    }
+  }
+
   const constraints: DisplayMediaStreamOptions = {
     video: {
       displaySurface: 'monitor',

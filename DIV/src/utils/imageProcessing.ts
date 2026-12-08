@@ -21,18 +21,21 @@
 
 import { FilterSettings, TransformSettings, CropRect, WatermarkSettings, HistogramData } from '../types/image';
 
-export function createOffscreenCanvas(width: number, height: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
+export function createOffscreenCanvas(width: number, height: number, willReadFrequently = false): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(width));
   canvas.height = Math.max(1, Math.round(height));
-  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+  const ctx = canvas.getContext('2d', willReadFrequently ? { willReadFrequently: true } : undefined)!;
   return [canvas, ctx];
 }
 
 export function loadImageElement(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
-    img.crossOrigin = 'anonymous';
+    img.decoding = 'async';
+    if (src.startsWith('http')) {
+      img.crossOrigin = 'anonymous';
+    }
     img.onload = () => resolve(img);
     img.onerror = (err) => reject(err);
     img.src = src;
@@ -45,17 +48,20 @@ export function loadImageElement(src: string): Promise<HTMLImageElement> {
 export function buildCssFilterString(filters: FilterSettings): string {
   const parts: string[] = [];
 
-  // Brightness: base 100%
-  const b = 100 + filters.brightness + filters.exposure * 0.8;
-  parts.push(`brightness(${Math.max(0, b)}%)`);
+  if (filters.brightness !== 0 || filters.exposure !== 0) {
+    const b = 100 + filters.brightness + filters.exposure * 0.8;
+    parts.push(`brightness(${Math.max(0, b)}%)`);
+  }
 
-  // Contrast: base 100%
-  const c = 100 + filters.contrast;
-  parts.push(`contrast(${Math.max(0, c)}%)`);
+  if (filters.contrast !== 0) {
+    const c = 100 + filters.contrast;
+    parts.push(`contrast(${Math.max(0, c)}%)`);
+  }
 
-  // Saturation: base 100%
-  const s = 100 + filters.saturation;
-  parts.push(`saturate(${Math.max(0, s)}%)`);
+  if (filters.saturation !== 0) {
+    const s = 100 + filters.saturation;
+    parts.push(`saturate(${Math.max(0, s)}%)`);
+  }
 
   if (filters.grayscale) parts.push('grayscale(100%)');
   if (filters.sepia) parts.push('sepia(100%)');
@@ -116,10 +122,20 @@ export async function processImageToCanvas(
 
   const finalW = workingCanvas.width;
   const finalH = workingCanvas.height;
+  const cssFilter = buildCssFilterString(filters);
+  const hasWatermark = Boolean(watermark && watermark.enabled && watermark.text.trim());
+
+  // Fast path: if no filters, vignette, or watermark, return workingCanvas directly without copying
+  if (!cssFilter && filters.vignette <= 0 && !hasWatermark) {
+    return workingCanvas;
+  }
+
   const [fCanvas, fCtx] = createOffscreenCanvas(finalW, finalH);
 
   // Apply CSS filters directly to canvas context
-  fCtx.filter = buildCssFilterString(filters);
+  if (cssFilter) {
+    fCtx.filter = cssFilter;
+  }
   fCtx.drawImage(workingCanvas, 0, 0);
   fCtx.filter = 'none';
 

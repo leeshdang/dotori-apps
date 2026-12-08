@@ -59,7 +59,7 @@ export default function App() {
 
 
   const [theme, setTheme] = useState<'dotori' | 'fresh-white'>(() => {
-    return (localStorage.getItem('dotori_theme') as 'dotori' | 'fresh-white') || 'dotori';
+    return localStorage.getItem('dotori_theme_user') === 'dotori' ? 'dotori' : 'fresh-white';
   });
 
   useEffect(() => {

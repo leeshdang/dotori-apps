@@ -84,28 +84,47 @@ export async function copyCanvasToClipboard(canvas: HTMLCanvasElement): Promise<
 }
 
 /**
- * Download canvas as PNG, JPG, or WebP
+ * Save canvas as PNG, JPG, or WebP ("다른 이름으로 저장" 지원 - 마지막 폴더 기억)
  */
-export function downloadCanvasImage(
+export async function downloadCanvasImage(
   canvas: HTMLCanvasElement,
   format: 'png' | 'jpeg' | 'webp' = 'png',
   quality: number = 0.95,
   filename?: string
-): void {
+): Promise<{ success: boolean; filePath?: string }> {
   const mimeType = `image/${format}`;
   const now = new Date();
   const pad = (n: number) => String(n).padStart(2, '0');
-  const defaultName = `DotoriCapture_${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}.${format === 'jpeg' ? 'jpg' : format}`;
-  
-  const finalFilename = filename ? `${filename}.${format === 'jpeg' ? 'jpg' : format}` : defaultName;
+  const ext = format === 'jpeg' ? 'jpg' : format;
+  const defaultName = filename ? `${filename}.${ext}` : `DotoriCapture_${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}.${ext}`;
   const dataUrl = canvas.toDataURL(mimeType, quality);
 
+  // 1. Native Save File Dialog (DotoriHost WebView2 bridge - remembers last directory)
+  const native = typeof window !== 'undefined' ? (window as any).dotoriNative : null;
+  if (native && typeof native.saveFilePrompt === 'function') {
+    const filter = format === 'jpeg' 
+      ? 'JPEG Image (*.jpg;*.jpeg)|*.jpg;*.jpeg|PNG Image (*.png)|*.png|All Files (*.*)|*.*'
+      : 'PNG Image (*.png)|*.png|JPEG Image (*.jpg)|*.jpg|All Files (*.*)|*.*';
+    const res = await native.saveFilePrompt({
+      defaultName,
+      filter,
+      data: dataUrl
+    });
+    if (res && res.success) {
+      return { success: true, filePath: res.filePath };
+    } else if (res && res.cancelled) {
+      return { success: false };
+    }
+  }
+
+  // 2. Standard Web Browser download fallback
   const link = document.createElement('a');
   link.href = dataUrl;
-  link.download = finalFilename;
+  link.download = defaultName;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
+  return { success: true };
 }
 
 /**

@@ -6,81 +6,241 @@
  * You may obtain a copy of the License at
  *
  *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
  */
 
-import React from 'react';
-import { Keyboard, X } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Keyboard, X, RotateCcw, Check } from 'lucide-react';
+import {
+  SHORTCUT_DEFINITIONS,
+  ShortcutActionId,
+  ShortcutMap,
+  formatKeyEventToShortcut,
+  getDefaultShortcuts,
+} from '../utils/shortcuts';
 
 interface ShortcutsModalProps {
+  shortcuts: ShortcutMap;
+  onUpdateShortcuts: (updated: ShortcutMap) => void;
+  theme?: 'dotori' | 'fresh-white';
   onClose: () => void;
 }
 
-export const ShortcutsModal: React.FC<ShortcutsModalProps> = ({ onClose }) => {
-  const shortcutList = [
-    { key: 'F / F11', desc: '전체화면 프레젠테이션 (메뉴 숨김 & 이미지만 표시)' },
-    { key: 'Esc', desc: '전체화면 종료 / 슬라이드쇼 정지' },
-    { key: '/ 또는 0', desc: '원본 크기 100% 맞춤 (1:1 픽셀 매칭)' },
-    { key: 'Num 3 / PageDown', desc: '다음 이미지 탐색' },
-    { key: 'Num 9 / PageUp', desc: '이전 이미지 탐색' },
-    { key: 'Num 4 / 6 / 8 / 2', desc: '좌 / 우 / 상 / 하 화면 패닝 (이동)' },
-    { key: 'Num 5 / Enter / *', desc: '화면 크기에 이미지 자동 맞춤' },
-    { key: '← / → / Space', desc: '이전 / 다음 이미지 탐색' },
-    { key: 'Backspace', desc: '이전 이미지 탐색' },
-    { key: 'F5', desc: '슬라이드쇼 시작 / 일시정지' },
-    { key: 'H / V', desc: '좌우 반전 / 상하 반전 (대칭 미러링)' },
-    { key: 'T', desc: '하단 섬네일 목록 내리기 / 보기 토글' },
-    { key: 'R / L', desc: '시계 / 반시계 90° 회전' },
-    { key: '+ / -', desc: '화면 확대 / 축소 (마우스 휠 가능)' },
-    { key: '마우스 더블클릭', desc: '전체화면 토글 (오직 이미지만 표시)' },
-    { key: 'Ctrl + O', desc: '이미지 파일 열기' },
-    { key: 'Ctrl + S', desc: '이미지 저장 / 내보내기' },
-    { key: 'E', desc: '이미지 편집 스튜디오 토글' },
-    { key: 'B', desc: '선택 이미지 일괄 처리 (Batch Process)' },
-    { key: 'C', desc: '자르기(Crop) 모드 토글' },
-    { key: 'P', desc: '색상 스포이드 / 10배율 돋보기 토글' },
-    { key: 'I', desc: '파일 상세 정보 & EXIF 토글' },
-  ];
+export const ShortcutsModal: React.FC<ShortcutsModalProps> = ({
+  shortcuts,
+  onUpdateShortcuts,
+  theme = 'fresh-white',
+  onClose,
+}) => {
+  const isLight = theme === 'fresh-white';
+  const [draft, setDraft] = useState<ShortcutMap>({ ...shortcuts });
+  const [recordingAction, setRecordingAction] = useState<ShortcutActionId | null>(null);
+  const [savedFeedback, setSavedFeedback] = useState(false);
+
+  useEffect(() => {
+    if (!recordingAction) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+
+      if (e.key === 'Escape') {
+        setRecordingAction(null);
+        return;
+      }
+
+      const combo = formatKeyEventToShortcut(e);
+      if (combo) {
+        setDraft((prev) => ({
+          ...prev,
+          [recordingAction]: combo,
+        }));
+        setRecordingAction(null);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, [recordingAction]);
+
+  const handleSave = () => {
+    onUpdateShortcuts(draft);
+    setSavedFeedback(true);
+    setTimeout(() => {
+      setSavedFeedback(false);
+      onClose();
+    }, 350);
+  };
+
+  const handleReset = () => {
+    setDraft(getDefaultShortcuts());
+    setRecordingAction(null);
+  };
+
+  // Detect duplicate shortcut assignments
+  const keyUsageCounts = Object.values(draft).reduce<Record<string, number>>((acc, val) => {
+    const k = (val || '').trim().toLowerCase();
+    if (k) acc[k] = (acc[k] || 0) + 1;
+    return acc;
+  }, {});
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 select-none">
-      <div className="w-full max-w-lg bg-neutral-900 border border-neutral-700 rounded-xl shadow-2xl p-5 text-neutral-200">
-        <div className="flex items-center justify-between pb-3 border-b border-neutral-800">
-          <div className="flex items-center gap-2">
-            <Keyboard className="w-4 h-4 text-blue-400" />
-            <h3 className="font-semibold text-sm text-neutral-100">Windows 단축키 안내</h3>
+    <div
+      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 select-none"
+      onClick={onClose}
+    >
+      <div
+        className={`w-full max-w-xl rounded-2xl shadow-2xl p-5 border transition-colors ${
+          isLight
+            ? 'bg-white border-slate-200 text-slate-900'
+            : 'bg-neutral-900 border-neutral-700 text-neutral-200'
+        }`}
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div
+          className={`flex items-center justify-between pb-3 border-b ${
+            isLight ? 'border-slate-200' : 'border-neutral-800'
+          }`}
+        >
+          <div className="flex items-center gap-2.5">
+            <div
+              className={`p-1.5 rounded-lg ${
+                isLight ? 'bg-indigo-50 text-indigo-600' : 'bg-blue-600/20 text-blue-400'
+              }`}
+            >
+              <Keyboard className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className={`font-bold text-sm ${isLight ? 'text-slate-900' : 'text-neutral-100'}`}>
+                환경설정 - Windows 단축키 설정
+              </h3>
+              <p className={`text-[11px] ${isLight ? 'text-slate-500' : 'text-neutral-400'}`}>
+                변경하려는 단축키 버튼을 클릭한 뒤 원하는 키를 누르세요. (취소: Esc)
+              </p>
+            </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1 rounded hover:bg-neutral-800 text-neutral-400 hover:text-neutral-200"
+            className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+              isLight
+                ? 'hover:bg-slate-100 text-slate-500 hover:text-slate-800'
+                : 'hover:bg-neutral-800 text-neutral-400 hover:text-neutral-200'
+            }`}
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="max-h-[60vh] overflow-y-auto py-3 space-y-2 text-xs divide-y divide-neutral-800/60">
-          {shortcutList.map((sc) => (
-            <div key={sc.key} className="flex items-center justify-between pt-2">
-              <span className="text-neutral-400">{sc.desc}</span>
-              <kbd className="px-2 py-1 bg-neutral-800 border border-neutral-700 rounded font-mono text-[11px] text-blue-300 shadow-sm">
-                {sc.key}
-              </kbd>
-            </div>
-          ))}
+        {/* Shortcut List */}
+        <div
+          className={`max-h-[58vh] overflow-y-auto py-2 my-2 space-y-1 text-xs divide-y ${
+            isLight ? 'divide-slate-100' : 'divide-neutral-800/70'
+          }`}
+        >
+          {SHORTCUT_DEFINITIONS.map((def) => {
+            const isRecording = recordingAction === def.id;
+            const currentKey = draft[def.id] || def.defaultKey;
+            const isDuplicate = (keyUsageCounts[currentKey.trim().toLowerCase()] || 0) > 1;
+
+            return (
+              <div
+                key={def.id}
+                className={`flex items-center justify-between py-2 px-2 rounded-lg transition-colors ${
+                  isRecording
+                    ? isLight
+                      ? 'bg-indigo-50/80 ring-1 ring-indigo-300'
+                      : 'bg-blue-900/20 ring-1 ring-blue-500/40'
+                    : isLight
+                      ? 'hover:bg-slate-50'
+                      : 'hover:bg-neutral-800/40'
+                }`}
+              >
+                <div className="flex flex-col">
+                  <span className={`font-medium ${isLight ? 'text-slate-800' : 'text-neutral-200'}`}>
+                    {def.label}
+                  </span>
+                  <span className={`text-[10px] ${isDuplicate ? 'text-amber-500 font-semibold' : isLight ? 'text-slate-400' : 'text-neutral-500'}`}>
+                    {isDuplicate ? `⚠ 다른 동작과 중복됨 (기본값: ${def.defaultKey})` : `기본값: ${def.defaultKey}`}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <button
+                    onClick={(e) => {
+                      e.currentTarget.blur();
+                      setRecordingAction(isRecording ? null : def.id);
+                    }}
+                    className={`min-w-[120px] px-3 py-1.5 rounded-lg font-mono text-[11px] font-semibold border transition-all cursor-pointer ${
+                      isRecording
+                        ? 'bg-gradient-to-r from-pink-500 to-indigo-600 text-white border-transparent animate-pulse shadow-sm'
+                        : isDuplicate
+                          ? isLight
+                            ? 'bg-amber-50 text-amber-700 border-amber-300'
+                            : 'bg-amber-900/30 text-amber-300 border-amber-600/60'
+                        : isLight
+                          ? 'bg-slate-100 hover:bg-indigo-50 text-indigo-700 border-slate-200 hover:border-indigo-300'
+                          : 'bg-neutral-800 hover:bg-neutral-700 text-blue-300 border-neutral-700'
+                    }`}
+                    title="클릭 후 새 단축키 입력"
+                  >
+                    {isRecording ? '키를 입력하세요...' : currentKey}
+                  </button>
+                  {currentKey !== def.defaultKey && (
+                    <button
+                      onClick={() => setDraft((prev) => ({ ...prev, [def.id]: def.defaultKey }))}
+                      title="이 항목 기본값으로 복원"
+                      className={`p-1 rounded transition-colors cursor-pointer ${
+                        isLight
+                          ? 'text-slate-400 hover:text-slate-700 hover:bg-slate-100'
+                          : 'text-neutral-500 hover:text-neutral-300 hover:bg-neutral-800'
+                      }`}
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
         </div>
 
-        <div className="pt-3 border-t border-neutral-800 flex justify-end">
+        {/* Footer Actions */}
+        <div
+          className={`pt-3 border-t flex items-center justify-between ${
+            isLight ? 'border-slate-200' : 'border-neutral-800'
+          }`}
+        >
           <button
-            onClick={onClose}
-            className="px-4 py-1.5 rounded bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium cursor-pointer"
+            onClick={handleReset}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+              isLight
+                ? 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'
+                : 'bg-neutral-800 hover:bg-neutral-700 text-neutral-300 border-neutral-700'
+            }`}
           >
-            확인
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>전체 기본값 복원</span>
           </button>
+
+          <div className="flex items-center gap-2">
+            <button
+              onClick={onClose}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer ${
+                isLight
+                  ? 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                  : 'bg-neutral-800 hover:bg-neutral-700 text-neutral-300'
+              }`}
+            >
+              취소
+            </button>
+            <button
+              onClick={handleSave}
+              className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-gradient-to-r from-pink-500 to-indigo-600 hover:opacity-95 text-white text-xs font-semibold shadow-sm cursor-pointer"
+            >
+              {savedFeedback ? <Check className="w-3.5 h-3.5" /> : null}
+              <span>{savedFeedback ? '저장 완료!' : '저장 및 적용'}</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>

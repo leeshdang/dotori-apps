@@ -1,0 +1,83 @@
+{
+  "name": "dotori-screen-recorder",
+  "private": true,
+  "version": "1.0.0",
+  "description": "DSR - Dotori Screen Recorder 4K 60fps/120fps & GIF Capture Android App",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "android": "cap run android",
+    "cap:sync": "cap sync android",
+    "electron:start": "npm run build && electron .",
+    "electron:build:win": "npm run build && node scripts/build_win_webview2.cjs",
+    "build:win": "npm run build && node scripts/build_win_webview2.cjs",
+    "dist:win": "npm run build && node scripts/build_win_webview2.cjs",
+    "dist": "npm run build && node scripts/build_win_webview2.cjs",
+    "electron:build": "npm run build && node scripts/build_win_webview2.cjs",
+    "build:electron": "npm run build && node scripts/build_win_webview2.cjs",
+    "pack": "npm run build && node scripts/build_win_webview2.cjs",
+    "package": "npm run build && node scripts/build_win_webview2.cjs",
+    "release": "npm run build && node scripts/build_win_webview2.cjs",
+    "win": "npm run build && node scripts/build_win_webview2.cjs"
+  },
+  "build": {
+    "appId": "com.dotori.screenrecorder",
+    "productName": "Dotori Screen Recorder",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/main.cjs",
+      "public/icon.png"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "public/icon.png",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "installerLanguages": [
+        "ko_KR",
+        "en_US",
+        "ja_JP",
+        "zh_CN"
+      ],
+      "artifactName": "Dotori-ScreenRecorder-win-x64.exe",
+      "multiLanguageInstaller": true,
+      "displayLanguageSelector": true
+    },
+    "beforeBuild": "scripts/electron_builder_guard.cjs",
+    "beforePack": "scripts/electron_builder_guard.cjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.5.3",
+    "@capacitor/cli": "^8.5.3",
+    "@capacitor/core": "^8.5.3",
+    "canvas-confetti": "^1.9.4",
+    "lucide-react": "^0.475.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.0.9",
+    "@types/canvas-confetti": "^1.9.0",
+    "@types/node": "^22.13.5",
+    "@types/react": "^19.0.10",
+    "@types/react-dom": "^19.0.4",
+    "@vitejs/plugin-react": "^4.3.4",
+    "electron": "^44.8.0",
+    "electron-builder": "^26.15.3",
+    "tailwindcss": "^4.0.9",
+    "typescript": "^5.7.3",
+    "vite": "^6.2.0"
+  },
+  "license": "Apache-2.0"
+}

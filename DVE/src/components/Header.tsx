@@ -328,16 +328,20 @@ export const Header: React.FC<HeaderProps> = ({
 
           {/* Brand Logo & Title */}
           <div className="flex items-center gap-2.5">
-            <div className="relative flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-tr from-pink-500 to-indigo-500 shadow-lg shadow-pink-500/25 p-0.5">
-              <div className="w-full h-full bg-[#0a0a0f] rounded-[10px] flex items-center justify-center p-1">
-                <img src="./icon.png" alt="Dotori" className="w-full h-full object-contain" />
+            {!(typeof window !== 'undefined' && Boolean((window as any).dotoriNative)) && (
+              <div className="relative flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-tr from-pink-500 to-indigo-500 shadow-lg shadow-pink-500/25 p-0.5">
+                <div className="w-full h-full bg-[#0a0a0f] rounded-[10px] flex items-center justify-center p-1">
+                  <img src="./icon.png" alt="Dotori" className="w-full h-full object-contain" />
+                </div>
               </div>
-            </div>
+            )}
             <div>
               <div className="flex items-center gap-1.5">
-                <span className="font-black text-sm sm:text-base tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-pink-400 via-indigo-300 to-sky-300">
-                  Dotori Video Editor
-                </span>
+                {!(typeof window !== 'undefined' && Boolean((window as any).dotoriNative)) && (
+                  <span className="font-black text-sm sm:text-base tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-pink-400 via-indigo-300 to-sky-300">
+                    Dotori Video Editor
+                  </span>
+                )}
                 <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-pink-500/20 text-pink-300 border border-pink-500/30">
                   DVE
                 </span>

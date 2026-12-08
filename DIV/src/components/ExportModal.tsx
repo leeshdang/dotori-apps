@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   ImageItem, 
   FilterSettings, 
@@ -27,10 +27,24 @@ import {
   processImageToCanvas, 
   formatBytes 
 } from '../utils/imageProcessing';
-import { Download, X, FileImage, Sliders } from 'lucide-react';
+import { Download, X, FileImage, Sliders, FolderOpen } from 'lucide-react';
 
 interface ExportModalProps {
   currentImage: ImageItem | null;
+  currentFolderPath?: string | null;
+  existingNames?: string[];
+  savedFolder?: string;
+  onSavedFolderChange?: (folder: string) => void;
+  onExportSaved?: (saved: {
+    filePath?: string;
+    directory?: string;
+    name: string;
+    dataUrl: string;
+    width: number;
+    height: number;
+    sizeBytes: number;
+    format: ImageItem['format'];
+  }) => void;
   filters: FilterSettings;
   transform: TransformSettings;
   cropRect: CropRect | null;
@@ -40,22 +54,53 @@ interface ExportModalProps {
 
 export const ExportModal: React.FC<ExportModalProps> = ({
   currentImage,
+  currentFolderPath,
+  existingNames = [],
+  savedFolder,
+  onSavedFolderChange,
+  onExportSaved,
   filters,
   transform,
   cropRect,
   watermark,
   onClose,
 }) => {
-  const [format, setFormat] = useState<'image/png' | 'image/jpeg' | 'image/webp'>('image/jpeg');
-  const [quality, setQuality] = useState(0.92);
+  const [format, setFormat] = useState<'image/jpeg' | 'image/png' | 'image/webp'>('image/jpeg');
+  const [quality, setQuality] = useState(1.0); // 100% 품질 기본값
+  const [selectedFolder, setSelectedFolder] = useState<string>(() => {
+    return savedFolder || currentFolderPath || currentImage?.folderPath || '';
+  });
   const [filename, setFilename] = useState(() => {
-    if (!currentImage) return 'Exported_Image';
-    const base = currentImage.name.substring(0, currentImage.name.lastIndexOf('.')) || currentImage.name;
-    return `${base}_edited`;
+    if (!currentImage) return 'Exported_Image_edit';
+    const rawBase = currentImage.name.substring(0, currentImage.name.lastIndexOf('.')) || currentImage.name;
+    const editStem = rawBase.replace(/_edit(?:\(\d+\))?$/i, '') + '_edit';
+    const lowerSet = new Set(existingNames.map((n) => n.toLowerCase()));
+    const defaultExt = 'jpg';
+    if (!lowerSet.has(`${editStem}.${defaultExt}`.toLowerCase())) {
+      return editStem;
+    }
+    let idx = 1;
+    while (lowerSet.has(`${editStem}(${idx}).${defaultExt}`.toLowerCase())) {
+      idx++;
+    }
+    return `${editStem}(${idx})`;
   });
   const [isExporting, setIsExporting] = useState(false);
 
   if (!currentImage) return null;
+
+  const handleSelectFolder = async () => {
+    const native = (window as any).dotoriNative;
+    if (native?.chooseDirectory) {
+      const res = await native.chooseDirectory({ initialDirectory: selectedFolder });
+      if (res && res.success && res.folderPath) {
+        setSelectedFolder(res.folderPath);
+        onSavedFolderChange?.(res.folderPath);
+      }
+    }
+  };
+
+  const handleDownloadRef = useRef<(() => Promise<void>) | null>(null);
 
   const handleDownload = async () => {
     setIsExporting(true);
@@ -71,14 +116,68 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
       const mimeType = format;
       const extension = format === 'image/png' ? 'png' : format === 'image/webp' ? 'webp' : 'jpg';
+      const outputFilename = `${filename || 'dotori-image'}.${extension}`;
+      const native = (window as any).dotoriNative;
+
+      // 1. Always save directly without opening another file browser dialog when native host supports saveFileDirect
+      if (native?.saveFileDirect) {
+        const dataUrl = canvas.toDataURL(mimeType, quality);
+        const res = await native.saveFileDirect({
+          directory: selectedFolder || '',
+          fileName: outputFilename,
+          data: dataUrl,
+        });
+        setIsExporting(false);
+        if (res && res.success) {
+          const fmt: ImageItem['format'] =
+            extension === 'png' ? 'PNG' : extension === 'webp' ? 'WEBP' : 'JPEG';
+          onExportSaved?.({
+            filePath: res.filePath,
+            directory: res.directory || selectedFolder || '',
+            name: res.fileName || outputFilename,
+            dataUrl,
+            width: canvas.width,
+            height: canvas.height,
+            sizeBytes: Number(res.sizeBytes) || Math.round((dataUrl.length * 3) / 4),
+            format: fmt,
+          });
+          onClose();
+          return;
+        }
+      }
+
+      // 2. Otherwise use native save prompt with initialDirectory
+      if (native?.saveFilePrompt) {
+        const dataUrl = canvas.toDataURL(mimeType, quality);
+        const filterLabel =
+          extension === 'png'
+            ? 'PNG Image (*.png)|*.png|All Files (*.*)|*.*'
+            : extension === 'webp'
+            ? 'WebP Image (*.webp)|*.webp|All Files (*.*)|*.*'
+            : 'JPEG Image (*.jpg;*.jpeg)|*.jpg;*.jpeg|All Files (*.*)|*.*';
+        const res = await native.saveFilePrompt({
+          defaultName: outputFilename,
+          initialDirectory: selectedFolder || undefined,
+          filter: filterLabel,
+          data: dataUrl,
+        });
+        setIsExporting(false);
+        if (res && res.saved !== false && !res.cancelled) {
+          onClose();
+        }
+        return;
+      }
 
       canvas.toBlob(
         (blob) => {
-          if (!blob) return;
+          if (!blob) {
+            setIsExporting(false);
+            return;
+          }
           const url = URL.createObjectURL(blob);
           const a = document.createElement('a');
           a.href = url;
-          a.download = `${filename}.${extension}`;
+          a.download = outputFilename;
           document.body.appendChild(a);
           a.click();
           document.body.removeChild(a);
@@ -94,6 +193,29 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       setIsExporting(false);
     }
   };
+
+  handleDownloadRef.current = handleDownload;
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Enter' && !isExporting) {
+        const active = document.activeElement as HTMLElement | null;
+        // If user is specifically focused on a button other than Save (e.g. Cancel or Folder Select), let that button handle Enter
+        if (active && active.tagName === 'BUTTON' && active.getAttribute('data-action') !== 'save') {
+          return;
+        }
+        e.preventDefault();
+        e.stopPropagation();
+        handleDownloadRef.current?.();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [isExporting, onClose]);
 
   return (
     <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 select-none">
@@ -112,6 +234,46 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         </div>
 
         <div className="space-y-4 py-4 text-xs">
+          {/* Save Destination Folder */}
+          <div>
+            <div className="flex items-center justify-between text-neutral-400 mb-1">
+              <span className="font-medium">저장할 폴더</span>
+              {savedFolder && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSavedFolderChange?.('');
+                    setSelectedFolder(currentFolderPath || currentImage?.folderPath || '');
+                  }}
+                  className="text-[10px] text-blue-400 hover:underline cursor-pointer"
+                >
+                  현재 이미지 폴더로 초기화
+                </button>
+              )}
+            </div>
+            <div className="flex items-center gap-1.5">
+              <div
+                className="flex-1 bg-neutral-800 border border-neutral-700 rounded px-3 py-2 text-neutral-200 truncate font-mono text-[11px]"
+                title={selectedFolder || '지정 안 됨 (현재 보고 있는 폴더)'}
+              >
+                {selectedFolder ? (
+                  <span>📁 {selectedFolder}</span>
+                ) : (
+                  <span className="text-neutral-500">현재 보고 있는 폴더 (또는 내 사진 폴더)에 바로 저장</span>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={handleSelectFolder}
+                className="px-2.5 py-2 rounded bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 text-neutral-200 text-xs font-medium flex items-center gap-1.5 cursor-pointer shrink-0"
+                title="저장할 폴더 선택"
+              >
+                <FolderOpen className="w-3.5 h-3.5 text-amber-400" />
+                <span>폴더 선택</span>
+              </button>
+            </div>
+          </div>
+
           {/* File Name */}
           <div>
             <label className="text-neutral-400 block mb-1 font-medium">저장할 파일명</label>
@@ -200,12 +362,13 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             취소
           </button>
           <button
+            data-action="save"
             onClick={handleDownload}
             disabled={isExporting}
             className="px-4 py-2 rounded bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium flex items-center gap-1.5 shadow cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
-            <span>{isExporting ? '처리 중...' : '파일 저장 / 다운로드'}</span>
+            <span>{isExporting ? '처리 중...' : '파일 저장'}</span>
           </button>
         </div>
       </div>

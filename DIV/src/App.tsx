@@ -24,13 +24,15 @@ import {
   FilterSettings, 
   TransformSettings, 
   CropRect, 
-  WatermarkSettings 
+  WatermarkSettings,
+  FolderItem
 } from './types/image';
 import { getDefaultSampleGallery } from './utils/proceduralImages';
 import { extractExifFromFile } from './utils/exifParser';
-import { TitleBar, SortCriteria, ViewMode } from './components/TitleBar';
+import { SortCriteria, ViewMode } from './components/DotoriMenuButton';
 import { Toolbar } from './components/Toolbar';
 import { CanvasViewer } from './components/CanvasViewer';
+import { ThumbnailGridView } from './components/ThumbnailGridView';
 import { Filmstrip } from './components/Filmstrip';
 import { EditPanel } from './components/EditPanel';
 import { InfoSidebar } from './components/InfoSidebar';
@@ -39,8 +41,15 @@ import { WpfStudioModal } from './components/WpfStudioModal';
 import { ExportModal } from './components/ExportModal';
 import { ShortcutsModal } from './components/ShortcutsModal';
 import { BatchProcessModal } from './components/BatchProcessModal';
+import { HistogramHud } from './components/HistogramHud';
 import { InstallModal } from './components/InstallModal';
 import { AboutModal } from './components/AboutModal';
+import {
+  ShortcutMap,
+  loadShortcuts,
+  saveShortcuts,
+  matchesShortcut,
+} from './utils/shortcuts';
 
 const DEFAULT_FILTERS: FilterSettings = {
   brightness: 0,
@@ -75,6 +84,13 @@ export default function App() {
   // Image Collection & Selection
   const [images, setImages] = useState<ImageItem[]>(() => getDefaultSampleGallery());
   const [currentIndex, setCurrentIndex] = useState(0);
+  const [currentFolderPath, setCurrentFolderPath] = useState<string | null>(null);
+  const [parentFolderPath, setParentFolderPath] = useState<string | null>(null);
+  const [subFolders, setSubFolders] = useState<FolderItem[]>([]);
+  const [folderHistory, setFolderHistory] = useState<string[]>([]);
+  const [folderHistoryIndex, setFolderHistoryIndex] = useState<number>(-1);
+  const folderHistoryRef = useRef<string[]>([]);
+  const folderHistoryIndexRef = useRef<number>(-1);
 
   // Edit State
   const [filters, setFilters] = useState<FilterSettings>(DEFAULT_FILTERS);
@@ -89,11 +105,22 @@ export default function App() {
   // Viewport State
   const [zoomScale, setZoomScale] = useState(1.0);
   const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
+  const [isCustomZoom, setIsCustomZoom] = useState(false);
+  const isCustomZoomRef = useRef(false);
+  const updateIsCustomZoom = useCallback((custom: boolean) => {
+    isCustomZoomRef.current = custom;
+    setIsCustomZoom(custom);
+  }, []);
 
   // Toggles & Modal States
-  const [theme, setTheme] = useState<'dotori' | 'fresh-white'>(() => {
-    return (localStorage.getItem('dotori_theme') as 'dotori' | 'fresh-white') || 'dotori';
+  const [theme, setThemeState] = useState<'dotori' | 'fresh-white'>(() => {
+    return localStorage.getItem('dotori_theme_user') === 'dotori' ? 'dotori' : 'fresh-white';
   });
+  const setTheme = (next: 'dotori' | 'fresh-white') => {
+    localStorage.setItem('dotori_theme_user', next);
+    localStorage.setItem('dotori_theme', next);
+    setThemeState(next);
+  };
   const isDarkMode = theme === 'dotori';
   const handleToggleTheme = () => {
     setTheme(theme === 'dotori' ? 'fresh-white' : 'dotori');
@@ -105,6 +132,8 @@ export default function App() {
     localStorage.setItem('dotori_theme', theme);
   }, [theme]);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isFsFilmstripOpen, setIsFsFilmstripOpen] = useState(false);
+  const [isThumbnailGrid, setIsThumbnailGrid] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isInfoOpen, setIsInfoOpen] = useState(false);
   const [isHistogramOpen, setIsHistogramOpen] = useState(false);
@@ -112,11 +141,20 @@ export default function App() {
   const [isCompareActive, setIsCompareActive] = useState(false);
   const [isLoupeActive, setIsLoupeActive] = useState(false);
   const [isFilmstripVisible, setIsFilmstripVisible] = useState(true);
+  const [shortcuts, setShortcuts] = useState<ShortcutMap>(() => loadShortcuts());
+  const [batchSelectedIds, setBatchSelectedIds] = useState<string[] | undefined>(undefined);
 
   // Modals
   const [isSlideshowOpen, setIsSlideshowOpen] = useState(false);
   const [isWpfStudioOpen, setIsWpfStudioOpen] = useState(false);
   const [isExportOpen, setIsExportOpen] = useState(false);
+  const [customExportFolder, setCustomExportFolder] = useState<string>(() => {
+    try {
+      return localStorage.getItem('dotori_div_export_folder') || '';
+    } catch {
+      return '';
+    }
+  });
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
   const [isBatchProcessOpen, setIsBatchProcessOpen] = useState(false);
   const [isInstallModalOpen, setIsInstallModalOpen] = useState(false);
@@ -124,6 +162,9 @@ export default function App() {
   const [sortCriteria, setSortCriteria] = useState<SortCriteria>('name-asc');
   const [viewMode, setViewMode] = useState<ViewMode>('fit');
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const folderLoadTokenRef = useRef<number>(0);
+  const preFsStateRef = useRef<{ filmstrip: boolean; edit: boolean; info: boolean; grid: boolean } | null>(null);
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
 
   useEffect(() => {
@@ -152,30 +193,66 @@ export default function App() {
   const currentImage = images[currentIndex] || null;
 
   // Auto-fit to screen calculation
+  const getViewportSize = useCallback(() => {
+    if (viewportRef.current && viewportRef.current.clientWidth > 0 && viewportRef.current.clientHeight > 0) {
+      return {
+        viewportW: viewportRef.current.clientWidth,
+        viewportH: viewportRef.current.clientHeight,
+      };
+    }
+    if (isFullscreen) {
+      return {
+        viewportW: Math.max(100, window.innerWidth),
+        viewportH: Math.max(100, window.innerHeight),
+      };
+    }
+    const viewportW = Math.max(100, window.innerWidth - (isEditOpen ? 320 : 0) - (isInfoOpen ? 320 : 0));
+    const filmstripH = !isThumbnailGrid ? (isFilmstripVisible ? 96 : 24) : 0;
+    const viewportH = Math.max(100, window.innerHeight - 44 - filmstripH);
+    return { viewportW, viewportH };
+  }, [isFullscreen, isEditOpen, isInfoOpen, isFilmstripVisible, isThumbnailGrid]);
+
   const handleFitToScreen = useCallback(() => {
+    updateIsCustomZoom(false);
+    setPanOffset({ x: 0, y: 0 });
     if (!currentImage) return;
-    const viewportW = window.innerWidth - (isEditOpen ? 320 : 0) - (isInfoOpen ? 320 : 0);
-    const viewportH = window.innerHeight - 40 - 44 - (isFilmstripVisible ? 80 : 20);
+    const { viewportW, viewportH } = getViewportSize();
 
     const isRotated90 = transform.rotation === 90 || transform.rotation === 270;
     const imgW = isRotated90 ? currentImage.height : currentImage.width;
     const imgH = isRotated90 ? currentImage.width : currentImage.height;
+    if (!imgW || !imgH) {
+      return;
+    }
 
-    const scaleX = (viewportW * 0.9) / imgW;
-    const scaleY = (viewportH * 0.88) / imgH;
+    const scaleX = (viewportW * (isFullscreen ? 1.0 : 0.9)) / imgW;
+    const scaleY = (viewportH * (isFullscreen ? 1.0 : 0.88)) / imgH;
     const fitScale = Math.min(1.0, scaleX, scaleY);
 
-    const finalZoom = Math.max(0.1, fitScale);
+    const finalZoom = Math.max(0.01, fitScale);
     setZoomScale(finalZoom);
+  }, [currentImage, isFullscreen, transform.rotation, getViewportSize, updateIsCustomZoom]);
 
-    // Center image
-    const finalW = imgW * finalZoom;
-    const finalH = imgH * finalZoom;
-    setPanOffset({
-      x: Math.max(20, (viewportW - finalW) / 2),
-      y: Math.max(20, (viewportH - finalH) / 2),
-    });
-  }, [currentImage, transform.rotation, isEditOpen, isInfoOpen, isFilmstripVisible]);
+  const handleOriginalSize = useCallback(() => {
+    updateIsCustomZoom(true);
+    setZoomScale(1.0);
+    setPanOffset({ x: 0, y: 0 });
+  }, [updateIsCustomZoom]);
+
+  const handleZoomByFactor = useCallback(
+    (factor: number) => {
+      const newZoom = Math.min(32, Math.max(0.01, zoomScale * factor));
+      if (newZoom === zoomScale) return;
+      updateIsCustomZoom(true);
+      const ratio = newZoom / zoomScale;
+      setZoomScale(newZoom);
+      setPanOffset((prev) => ({
+        x: prev.x * ratio,
+        y: prev.y * ratio,
+      }));
+    },
+    [zoomScale, updateIsCustomZoom]
+  );
 
   // Push to history when changes are made
   const pushHistory = (newFilters: FilterSettings, newTransform: TransformSettings, newCrop: CropRect | null) => {
@@ -261,7 +338,7 @@ export default function App() {
       handleFitToScreen();
     } else if (mode === 'original') {
       setIsCompareActive(false);
-      setZoomScale(1.0);
+      handleOriginalSize();
     } else if (mode === 'compare') {
       setIsCompareActive(true);
     }
@@ -270,147 +347,542 @@ export default function App() {
   // Navigation handlers
   const handleNext = useCallback(() => {
     if (images.length === 0) return;
+    setPanOffset({ x: 0, y: 0 });
     setCurrentIndex((prev) => (prev + 1) % images.length);
   }, [images.length]);
 
   const handlePrevious = useCallback(() => {
     if (images.length === 0) return;
+    setPanOffset({ x: 0, y: 0 });
     setCurrentIndex((prev) => (prev - 1 + images.length) % images.length);
   }, [images.length]);
 
-  // Open files handler
-  const handleOpenFiles = (fileList: FileList | null) => {
-    if (!fileList || fileList.length === 0) return;
-
-    const newItems: ImageItem[] = [];
-    const files = Array.from(fileList);
-
-    let processedCount = 0;
-    files.forEach(async (file) => {
-      if (!file.type.startsWith('image/') && !file.name.match(/\.(jpg|jpeg|png|webp|gif|svg|bmp|ico|avif)$/i)) {
-        processedCount++;
-        return;
+  const loadImageDimensions = (src: string): Promise<{ width: number; height: number }> => {
+    return new Promise((resolve) => {
+      const img = new Image();
+      if (src.startsWith('http')) {
+        img.crossOrigin = 'anonymous';
       }
-
-      // Extract real EXIF metadata from binary buffer
-      let extractedExif = null;
-      try {
-        extractedExif = await extractExifFromFile(file);
-      } catch (err) {
-        console.warn('EXIF parse error', err);
-      }
-
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const src = e.target?.result as string;
-        const img = new Image();
-        img.onload = () => {
-          const extension = file.name.split('.').pop()?.toUpperCase() || 'UNKNOWN';
-          const format = ['JPEG', 'JPG', 'PNG', 'WEBP', 'GIF', 'SVG', 'BMP', 'ICO', 'AVIF'].includes(extension)
-            ? (extension === 'JPG' ? 'JPEG' : extension) as any
-            : 'JPEG';
-
-          newItems.push({
-            id: `local_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`,
-            name: file.name,
-            src,
-            originalSrc: src,
-            width: img.naturalWidth || img.width,
-            height: img.naturalHeight || img.height,
-            sizeBytes: file.size,
-            format,
-            lastModified: file.lastModified,
-            exif: extractedExif || undefined,
-          });
-
-          processedCount++;
-          if (processedCount === files.length && newItems.length > 0) {
-            setImages((prev) => [...prev, ...newItems]);
-            setCurrentIndex(images.length); // jump to first newly added file
-          }
-        };
-        img.src = src;
-      };
-      reader.readAsDataURL(file);
+      img.onload = () => resolve({ width: img.naturalWidth || img.width || 0, height: img.naturalHeight || img.height || 0 });
+      img.onerror = () => resolve({ width: 0, height: 0 });
+      img.src = src;
     });
   };
+
+  // Replace current gallery with all images from native Windows folder (DotoriHost)
+  const applyNativeFolderPayload = useCallback(async (res: any, historyMode: 'push' | 'none' = 'push') => {
+    if (!res || res.cancelled || res.error || !Array.isArray(res.files)) {
+      return;
+    }
+
+    const token = ++folderLoadTokenRef.current;
+    const baseStamp = Date.now();
+    const folderDir = res.folderPath || null;
+    setCurrentFolderPath(folderDir);
+    setParentFolderPath(res.parentPath || null);
+    if (Array.isArray(res.subFolders)) {
+      setSubFolders(res.subFolders);
+    } else {
+      setSubFolders([]);
+    }
+
+    if (folderDir && historyMode === 'push') {
+      const curIdx = folderHistoryIndexRef.current;
+      const curHist = folderHistoryRef.current;
+      if (curIdx < 0 || curHist[curIdx] !== folderDir) {
+        const nextHist = [...curHist.slice(0, curIdx + 1), folderDir];
+        const nextIdx = nextHist.length - 1;
+        folderHistoryRef.current = nextHist;
+        folderHistoryIndexRef.current = nextIdx;
+        setFolderHistory(nextHist);
+        setFolderHistoryIndex(nextIdx);
+      }
+    }
+
+    updateIsCustomZoom(false);
+    setPanOffset({ x: 0, y: 0 });
+
+    if (res.files.length === 0) {
+      setImages([]);
+      setCurrentIndex(0);
+      setIsThumbnailGrid(true);
+      handleResetAll();
+      return;
+    }
+
+    const folderItems: ImageItem[] = res.files.map((f: any, idx: number) => ({
+      id: `local_${baseStamp}_${idx}`,
+      name: f.name,
+      src: f.url,
+      originalSrc: f.url,
+      width: 0,
+      height: 0,
+      sizeBytes: Number(f.sizeBytes) || 0,
+      format: (f.format || 'JPEG') as ImageItem['format'],
+      lastModified: Number(f.lastModified) || Date.now(),
+      folderPath: folderDir,
+    }));
+
+    const targetIdx = Math.min(Math.max(0, Number(res.selectedIndex) || 0), folderItems.length - 1);
+
+    setImages(folderItems);
+    setCurrentIndex(targetIdx);
+    handleResetAll();
+
+    // Non-blocking EXIF hydration for the selected image only
+    const selectedItem = folderItems[targetIdx];
+    fetch(selectedItem.src)
+      .then((resp) => resp.blob())
+      .then((blob) => {
+        const fileObj = new File([blob], selectedItem.name, { lastModified: selectedItem.lastModified });
+        return extractExifFromFile(fileObj);
+      })
+      .then((exif) => {
+        if (exif && folderLoadTokenRef.current === token) {
+          setImages((prev) =>
+            prev.map((item) => (item.id === selectedItem.id ? { ...item, exif } : item))
+          );
+        }
+      })
+      .catch(() => {
+        // ignore optional EXIF fetch errors
+      });
+  }, []);
+
+  const navigateToFolder = useCallback(async (dirPath: string, historyMode: 'push' | 'none' = 'push') => {
+    const native = (window as any).dotoriNative;
+    if (native?.openImagePathWithFolder) {
+      if (historyMode === 'push' && folderHistoryRef.current.length === 0 && currentFolderPath === null) {
+        folderHistoryRef.current = ['__SAMPLES__'];
+        folderHistoryIndexRef.current = 0;
+        setFolderHistory(['__SAMPLES__']);
+        setFolderHistoryIndex(0);
+      }
+      const res = await native.openImagePathWithFolder(dirPath);
+      await applyNativeFolderPayload(res, historyMode);
+    }
+  }, [applyNativeFolderPayload, currentFolderPath]);
+
+  const restoreSampleGalleryView = useCallback(() => {
+    folderLoadTokenRef.current++;
+    setCurrentFolderPath(null);
+    setParentFolderPath(null);
+    setSubFolders([]);
+    updateIsCustomZoom(false);
+    setPanOffset({ x: 0, y: 0 });
+    setImages(getDefaultSampleGallery());
+    setCurrentIndex(0);
+    handleResetAll();
+  }, [updateIsCustomZoom]);
+
+  const handleFolderBack = useCallback(async () => {
+    const idx = folderHistoryIndexRef.current;
+    if (idx <= 0) return;
+    const nextIdx = idx - 1;
+    const targetPath = folderHistoryRef.current[nextIdx];
+    folderHistoryIndexRef.current = nextIdx;
+    setFolderHistoryIndex(nextIdx);
+    if (targetPath === '__SAMPLES__') {
+      restoreSampleGalleryView();
+      setIsThumbnailGrid(true);
+    } else {
+      await navigateToFolder(targetPath, 'none');
+      setIsThumbnailGrid(true);
+    }
+  }, [navigateToFolder, restoreSampleGalleryView]);
+
+  const handleFolderForward = useCallback(async () => {
+    const idx = folderHistoryIndexRef.current;
+    const hist = folderHistoryRef.current;
+    if (idx < 0 || idx >= hist.length - 1) return;
+    const nextIdx = idx + 1;
+    const targetPath = hist[nextIdx];
+    folderHistoryIndexRef.current = nextIdx;
+    setFolderHistoryIndex(nextIdx);
+    if (targetPath === '__SAMPLES__') {
+      restoreSampleGalleryView();
+      setIsThumbnailGrid(true);
+    } else {
+      await navigateToFolder(targetPath, 'none');
+      setIsThumbnailGrid(true);
+    }
+  }, [navigateToFolder, restoreSampleGalleryView]);
+
+  const handleFolderUp = useCallback(async () => {
+    if (currentFolderPath === '__DRIVES__') return;
+    const hasNativeFs = typeof window !== 'undefined' && Boolean((window as any).dotoriNative?.openImagePathWithFolder);
+    const target = parentFolderPath || (hasNativeFs ? '__DRIVES__' : null);
+    if (target) {
+      await navigateToFolder(target, 'push');
+    }
+  }, [currentFolderPath, parentFolderPath, navigateToFolder]);
+
+  const triggerOpenFileDialog = useCallback(async () => {
+    const native = (window as any).dotoriNative;
+    if (native?.openImageWithFolder) {
+      const res = await native.openImageWithFolder();
+      await applyNativeFolderPayload(res);
+      return;
+    }
+    fileInputRef.current?.click();
+  }, [applyNativeFolderPayload]);
+
+  const triggerOpenFolderDialog = useCallback(async () => {
+    const native = (window as any).dotoriNative;
+    if (native?.openImageFolder) {
+      const res = await native.openImageFolder();
+      await applyNativeFolderPayload(res);
+    }
+  }, [applyNativeFolderPayload]);
+
+  // Open initial file passed via Windows context menu / CLI args
+  useEffect(() => {
+    const openFromPath = async (filePath?: string) => {
+      if (!filePath) return;
+      const native = (window as any).dotoriNative;
+      if (native?.openImagePathWithFolder) {
+        const res = await native.openImagePathWithFolder(filePath);
+        await applyNativeFolderPayload(res);
+      }
+    };
+
+    const initialPath = (window as any).__INITIAL_FILE_PATH__;
+    if (initialPath) {
+      openFromPath(initialPath);
+    }
+
+    const unsub = (window as any).electronAPI?.onCliAction?.((action: any) => {
+      const target = action?.targets?.[0];
+      if (target) openFromPath(target);
+    });
+    return () => {
+      if (typeof unsub === 'function') unsub();
+    };
+  }, [applyNativeFolderPayload]);
+
+  // Open files handler (replace current folder/list by default, or append when adding to filmstrip)
+  const handleOpenFiles = async (fileList: FileList | null, mode: 'replace' | 'append' = 'replace') => {
+    if (!fileList || fileList.length === 0) return;
+
+    const token = ++folderLoadTokenRef.current;
+    const files = Array.from(fileList).filter(
+      (file) => file.type.startsWith('image/') || /\.(jpg|jpeg|png|webp|gif|svg|bmp|ico|avif)$/i.test(file.name)
+    );
+    if (files.length === 0) return;
+
+    const loaded = await Promise.all(
+      files.map(
+        (file, idx) =>
+          new Promise<ImageItem | null>(async (resolve) => {
+            let extractedExif = null;
+            try {
+              extractedExif = await extractExifFromFile(file);
+            } catch (err) {
+              console.warn('EXIF parse error', err);
+            }
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+              const src = e.target?.result as string;
+              const img = new Image();
+              img.onload = () => {
+                const extension = file.name.split('.').pop()?.toUpperCase() || 'UNKNOWN';
+                const format = ['JPEG', 'JPG', 'PNG', 'WEBP', 'GIF', 'SVG', 'BMP', 'ICO', 'AVIF'].includes(extension)
+                  ? ((extension === 'JPG' ? 'JPEG' : extension) as ImageItem['format'])
+                  : 'JPEG';
+
+                resolve({
+                  id: `local_${Date.now()}_${idx}_${Math.random().toString(36).substr(2, 6)}`,
+                  name: file.name,
+                  src,
+                  originalSrc: src,
+                  width: img.naturalWidth || img.width,
+                  height: img.naturalHeight || img.height,
+                  sizeBytes: file.size,
+                  format,
+                  lastModified: file.lastModified,
+                  exif: extractedExif || undefined,
+                });
+              };
+              img.onerror = () => resolve(null);
+              img.src = src;
+            };
+            reader.onerror = () => resolve(null);
+            reader.readAsDataURL(file);
+          })
+      )
+    );
+
+    if (folderLoadTokenRef.current !== token) return;
+    const newItems = loaded.filter((item): item is ImageItem => item !== null);
+    if (newItems.length === 0) return;
+
+    if (mode === 'append') {
+      updateIsCustomZoom(false);
+      setPanOffset({ x: 0, y: 0 });
+      setImages((prev) => {
+        const nextIdx = prev.length;
+        setCurrentIndex(nextIdx);
+        return [...prev, ...newItems];
+      });
+      handleResetAll();
+    } else {
+      updateIsCustomZoom(false);
+      setPanOffset({ x: 0, y: 0 });
+      setImages(newItems);
+      setCurrentIndex(0);
+      handleResetAll();
+    }
+  };
+
+  const fitToScreenRef = useRef(handleFitToScreen);
+  fitToScreenRef.current = handleFitToScreen;
+
+  useEffect(() => {
+    const refit = () => {
+      if (!isCustomZoomRef.current) {
+        fitToScreenRef.current();
+      }
+    };
+    const raf = requestAnimationFrame(() => requestAnimationFrame(refit));
+    const timer = window.setTimeout(refit, 90);
+    window.addEventListener('resize', refit);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(timer);
+      window.removeEventListener('resize', refit);
+    };
+  }, [isFullscreen]);
+
+  const setFullscreenState = useCallback(
+    (next: boolean) => {
+      const native = (window as any).dotoriNative;
+      if (next) {
+        if (document.activeElement instanceof HTMLElement) {
+          document.activeElement.blur();
+        }
+        if (!isFullscreen) {
+          preFsStateRef.current = {
+            filmstrip: isFilmstripVisible,
+            edit: isEditOpen,
+            info: isInfoOpen,
+            grid: isThumbnailGrid,
+          };
+        }
+        setIsFsFilmstripOpen(false);
+        setIsEditOpen(false);
+        setIsInfoOpen(false);
+        setIsThumbnailGrid(false);
+
+        if (native?.setFullscreen) {
+          native.setFullscreen(true);
+        } else if (native?.toggleFullscreen && !isFullscreen) {
+          native.toggleFullscreen();
+        } else if (native?.maximizeWindow && !isFullscreen) {
+          native.maximizeWindow();
+        } else if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen().catch(() => {});
+        }
+        setIsFullscreen(true);
+      } else {
+        setIsFsFilmstripOpen(false);
+        if (preFsStateRef.current) {
+          setIsFilmstripVisible(preFsStateRef.current.filmstrip);
+          setIsEditOpen(preFsStateRef.current.edit);
+          setIsInfoOpen(preFsStateRef.current.info);
+          setIsThumbnailGrid(preFsStateRef.current.grid);
+          preFsStateRef.current = null;
+        }
+        if (native?.setFullscreen) {
+          native.setFullscreen(false);
+        } else if (native?.toggleFullscreen && isFullscreen) {
+          native.toggleFullscreen();
+        } else if (native?.maximizeWindow && isFullscreen) {
+          native.maximizeWindow();
+        } else if (document.fullscreenElement) {
+          document.exitFullscreen().catch(() => {});
+        }
+        setIsFullscreen(false);
+      }
+    },
+    [isFullscreen, isFilmstripVisible, isEditOpen, isInfoOpen, isThumbnailGrid]
+  );
+
+  const toggleFullscreen = useCallback(() => {
+    setFullscreenState(!isFullscreen);
+  }, [isFullscreen, setFullscreenState]);
 
   // Keyboard Shortcuts Listener
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (isShortcutsOpen) return;
+
       // Ignore if user is typing in an input box
-      const target = e.target as HTMLElement;
-      if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT') {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
         return;
       }
 
-      if (e.key === 'ArrowRight' || e.key === 'PageDown' || (e.code === 'Numpad3')) {
-        handleNext();
-      } else if (e.key === 'ArrowLeft' || e.key === 'PageUp' || (e.code === 'Numpad9')) {
-        handlePrevious();
-      } else if (e.key === ' ') {
+      const hasOpenModal =
+        isSlideshowOpen ||
+        isWpfStudioOpen ||
+        isExportOpen ||
+        isBatchProcessOpen ||
+        isInstallModalOpen ||
+        isAboutOpen;
+
+      if (e.key === 'Escape') {
+        if (hasOpenModal) {
+          setIsSlideshowOpen(false);
+          setIsWpfStudioOpen(false);
+          setIsExportOpen(false);
+          setIsBatchProcessOpen(false);
+          setIsInstallModalOpen(false);
+          setIsAboutOpen(false);
+          return;
+        }
+        if (isCropActive) {
+          e.preventDefault();
+          setIsCropActive(false);
+          return;
+        }
+        if (isFullscreen) {
+          e.preventDefault();
+          setFullscreenState(false);
+          return;
+        }
+        // ESC toggles between image view and thumbnail view
+        e.preventDefault();
+        setIsThumbnailGrid((prev) => !prev);
+        return;
+      }
+
+      if (e.key === 'Enter') {
+        // Enter in single view maximizes / fullscreens app window
+        if (!hasOpenModal && !isThumbnailGrid) {
+          e.preventDefault();
+          toggleFullscreen();
+          return;
+        }
+      }
+
+      if (hasOpenModal) return;
+
+      if (matchesShortcut(e, shortcuts.fullscreen)) {
+        e.preventDefault();
+        toggleFullscreen();
+      } else if (matchesShortcut(e, shortcuts.thumbnailGrid)) {
+        e.preventDefault();
+        setIsThumbnailGrid((prev) => !prev);
+      } else if (matchesShortcut(e, shortcuts.nextImage)) {
         e.preventDefault();
         handleNext();
-      } else if (e.key === 'Backspace') {
+      } else if (matchesShortcut(e, shortcuts.prevImage)) {
         e.preventDefault();
         handlePrevious();
-      } else if (e.key === 'F5') {
+      } else if (matchesShortcut(e, shortcuts.fitToScreen)) {
+        e.preventDefault();
+        handleFitToScreen();
+      } else if (matchesShortcut(e, shortcuts.originalSize)) {
+        e.preventDefault();
+        handleOriginalSize();
+      } else if (matchesShortcut(e, shortcuts.zoomIn)) {
+        e.preventDefault();
+        handleZoomByFactor(1.25);
+      } else if (matchesShortcut(e, shortcuts.zoomOut)) {
+        e.preventDefault();
+        handleZoomByFactor(0.8);
+      } else if (matchesShortcut(e, shortcuts.slideshow)) {
         e.preventDefault();
         setIsSlideshowOpen((prev) => !prev);
-      } else if (e.key === 'F11') {
+      } else if (matchesShortcut(e, shortcuts.rotateCw)) {
         e.preventDefault();
-        toggleFullscreen();
-      } else if (e.key === '+' || e.key === '=' || e.code === 'NumpadAdd') {
-        setZoomScale((prev) => Math.min(32, prev * 1.2));
-      } else if (e.key === '-' || e.key === '_' || e.code === 'NumpadSubtract') {
-        setZoomScale((prev) => Math.max(0.05, prev * 0.8));
-      } else if (e.key === '0' || e.key === '/' || e.code === 'Numpad0' || e.code === 'NumpadDivide') {
-        setZoomScale(1.0);
-      } else if (e.key.toLowerCase() === 'f') {
-        toggleFullscreen();
-      } else if (e.key.toLowerCase() === 'r') {
         handleTransformChange({ ...transform, rotation: (transform.rotation + 90) % 360 });
-      } else if (e.key.toLowerCase() === 'l') {
+      } else if (matchesShortcut(e, shortcuts.rotateCcw)) {
+        e.preventDefault();
         handleTransformChange({ ...transform, rotation: (transform.rotation + 270) % 360 });
-      } else if (e.key.toLowerCase() === 'h' && !e.ctrlKey) {
+      } else if (matchesShortcut(e, shortcuts.flipH)) {
+        e.preventDefault();
         handleTransformChange({ ...transform, flipH: !transform.flipH });
-      } else if (e.key.toLowerCase() === 'v' && !e.ctrlKey) {
+      } else if (matchesShortcut(e, shortcuts.flipV)) {
+        e.preventDefault();
         handleTransformChange({ ...transform, flipV: !transform.flipV });
-      } else if (e.key.toLowerCase() === 't') {
-        setIsFilmstripVisible((prev) => !prev);
-      } else if (e.key.toLowerCase() === 'e') {
+      } else if (matchesShortcut(e, shortcuts.toggleFilmstrip)) {
+        e.preventDefault();
+        if (isFullscreen) {
+          setIsFsFilmstripOpen((prev) => !prev);
+        } else {
+          setIsFilmstripVisible((prev) => !prev);
+        }
+      } else if (matchesShortcut(e, shortcuts.toggleEdit)) {
+        e.preventDefault();
         setIsEditOpen((prev) => !prev);
-      } else if (e.key.toLowerCase() === 'c') {
+      } else if (matchesShortcut(e, shortcuts.toggleCrop)) {
+        e.preventDefault();
         setIsCropActive((prev) => !prev);
-      } else if (e.key.toLowerCase() === 'p') {
+      } else if (matchesShortcut(e, shortcuts.toggleLoupe)) {
+        e.preventDefault();
         setIsLoupeActive((prev) => !prev);
-      } else if (e.key.toLowerCase() === 'h') {
-        setIsHistogramOpen((prev) => !prev);
-      } else if (e.key.toLowerCase() === 'i') {
+      } else if (matchesShortcut(e, shortcuts.toggleInfo)) {
+        e.preventDefault();
         setIsInfoOpen((prev) => !prev);
-      } else if (e.key.toLowerCase() === 'b') {
+      } else if (matchesShortcut(e, shortcuts.openBatch)) {
+        e.preventDefault();
+        setBatchSelectedIds(undefined);
         setIsBatchProcessOpen((prev) => !prev);
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      } else if (matchesShortcut(e, shortcuts.openFile)) {
+        e.preventDefault();
+        triggerOpenFileDialog();
+      } else if (matchesShortcut(e, shortcuts.saveAs)) {
         e.preventDefault();
         setIsExportOpen(true);
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+      } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         handleUndo();
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+      } else if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'y' || (e.shiftKey && e.key.toLowerCase() === 'z'))) {
         e.preventDefault();
         handleRedo();
-      } else if (e.key === 'Escape') {
-        setIsSlideshowOpen(false);
-        setIsWpfStudioOpen(false);
-        setIsExportOpen(false);
-        setIsShortcutsOpen(false);
-        setIsBatchProcessOpen(false);
+      } else if (e.code === 'Numpad3' || e.key === 'PageDown') {
+        e.preventDefault();
+        handleNext();
+      } else if (e.code === 'Numpad9' || e.key === 'PageUp') {
+        e.preventDefault();
+        handlePrevious();
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [handleNext, handlePrevious, handleFitToScreen, historyIndex]);
+  }, [
+    handleNext,
+    handlePrevious,
+    handleFitToScreen,
+    handleOriginalSize,
+    handleZoomByFactor,
+    setFullscreenState,
+    toggleFullscreen,
+    triggerOpenFileDialog,
+    historyIndex,
+    shortcuts,
+    isShortcutsOpen,
+    isFullscreen,
+    isThumbnailGrid,
+    isSlideshowOpen,
+    isWpfStudioOpen,
+    isExportOpen,
+    isBatchProcessOpen,
+    isInstallModalOpen,
+    isAboutOpen,
+    transform,
+    isCropActive,
+    cropRect,
+  ]);
 
   // Window drag & drop file handling
   const handleDragOver = (e: React.DragEvent) => {
@@ -430,16 +902,7 @@ export default function App() {
     }
   };
 
-  // Fullscreen trigger
-  const toggleFullscreen = () => {
-    if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen().catch(() => {});
-      setIsFullscreen(true);
-    } else {
-      document.exitFullscreen().catch(() => {});
-      setIsFullscreen(false);
-    }
-  };
+  const isLight = theme === 'fresh-white' || !isDarkMode;
 
   return (
     <div
@@ -447,74 +910,97 @@ export default function App() {
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
       className={`w-screen h-screen flex flex-col overflow-hidden ${
-        isDarkMode ? 'dark bg-neutral-950 text-neutral-100' : 'light bg-neutral-100 text-neutral-900'
+        isFullscreen
+          ? 'dark bg-black text-neutral-100'
+          : !isLight
+            ? 'dark bg-neutral-950 text-neutral-100'
+            : 'light theme-fresh-white bg-[#F8FAFC] text-slate-900'
       }`}
     >
-      {/* Hidden file input for TitleBar explorer menu trigger */}
+      {/* Hidden file input fallback for web browsers */}
       <input
         type="file"
         ref={fileInputRef}
-        onChange={(e) => handleOpenFiles(e.target.files)}
+        onChange={(e) => {
+          handleOpenFiles(e.target.files, 'replace');
+          e.target.value = '';
+        }}
         multiple
         accept="image/*,.heic,.avif"
         className="hidden"
       />
 
-      {/* 1. Windows 11 Fluent Title Bar with Dotori Menu */}
-      <TitleBar
-        currentFileName={currentImage?.name || ''}
-        zoomPercent={zoomScale * 100}
-        isDarkMode={isDarkMode}
-        onToggleTheme={handleToggleTheme}
+      {/* Unified Single-Row Command Toolbar with Left Hamburger Menu (hidden in Fullscreen) */}
+      {!isFullscreen && (
+        <Toolbar
         theme={theme}
-        onSelectTheme={setTheme}
-        onOpenWpfStudio={() => setIsWpfStudioOpen(true)}
+        onToggleTheme={handleToggleTheme}
         onOpenShortcuts={() => setIsShortcutsOpen(true)}
         onToggleFullscreen={toggleFullscreen}
         isFullscreen={isFullscreen}
-        onStartSlideshow={() => setIsSlideshowOpen(true)}
-        isEditOpen={isEditOpen}
-        onToggleEdit={() => setIsEditOpen(!isEditOpen)}
-        onInstallApp={() => setIsInstallModalOpen(true)}
-        // Dotori Menu triggers
-        onOpenFiles={() => fileInputRef.current?.click()}
-        onSaveAs={() => setIsExportOpen(true)}
-        onOpenBatchProcess={() => setIsBatchProcessOpen(true)}
-        onRotateCw={() => handleTransformChange({ ...transform, rotation: (transform.rotation + 90) % 360 })}
-        onRotateCcw={() => handleTransformChange({ ...transform, rotation: (transform.rotation + 270) % 360 })}
-        onFlipH={() => handleTransformChange({ ...transform, flipH: !transform.flipH })}
-        onFlipV={() => handleTransformChange({ ...transform, flipV: !transform.flipV })}
-        onToggleCrop={() => {
-          setIsCropActive(!isCropActive);
-          if (!isCropActive && !cropRect) {
-            setCropRect({ x: 0.1, y: 0.1, width: 0.8, height: 0.8 });
-          }
+        onOpenFileClick={triggerOpenFileDialog}
+        onOpenFolderClick={
+          typeof window !== 'undefined' && (window as any).dotoriNative?.openImageFolder
+            ? triggerOpenFolderDialog
+            : undefined
+        }
+        canGoBackFolder={folderHistoryIndex > 0}
+        canGoForwardFolder={folderHistoryIndex >= 0 && folderHistoryIndex < folderHistory.length - 1}
+        canGoUpFolder={
+          currentFolderPath !== '__DRIVES__' &&
+          Boolean(
+            parentFolderPath ||
+              (typeof window !== 'undefined' && (window as any).dotoriNative?.openImagePathWithFolder)
+          )
+        }
+        upFolderTitle={
+          currentFolderPath === '__DRIVES__'
+            ? '최상위 (내 PC)'
+            : parentFolderPath === '__DRIVES__' || !parentFolderPath
+              ? '내 PC (드라이브 목록)로 이동'
+              : `상위 폴더로 이동 (${parentFolderPath})`
+        }
+        onFolderBack={handleFolderBack}
+        onFolderForward={handleFolderForward}
+        onFolderUp={handleFolderUp}
+        menuProps={{
+          theme,
+          onSelectTheme: setTheme,
+          onOpenFiles: triggerOpenFileDialog,
+          onSaveAs: () => setIsExportOpen(true),
+          onOpenBatchProcess: () => setIsBatchProcessOpen(true),
+          onRotateCw: () => handleTransformChange({ ...transform, rotation: (transform.rotation + 90) % 360 }),
+          onRotateCcw: () => handleTransformChange({ ...transform, rotation: (transform.rotation + 270) % 360 }),
+          onFlipH: () => handleTransformChange({ ...transform, flipH: !transform.flipH }),
+          onFlipV: () => handleTransformChange({ ...transform, flipV: !transform.flipV }),
+          onToggleCrop: () => {
+            setIsCropActive((prev) => !prev);
+          },
+          onToggleEdit: () => setIsEditOpen(!isEditOpen),
+          onOpenAbout: () => setIsAboutOpen(true),
+          onOpenSettings: () => setIsShortcutsOpen(true),
+          currentSort: sortCriteria,
+          onSetSort: handleSortChange,
+          viewMode,
+          onSetViewMode: handleViewModeChange,
+          isFilmstripVisible,
+          onToggleFilmstrip: () => setIsFilmstripVisible(!isFilmstripVisible),
+          isThumbnailGrid,
+          onToggleThumbnailGrid: () => setIsThumbnailGrid((prev) => !prev),
+          isHistogramOpen,
+          onToggleHistogram: () => setIsHistogramOpen(!isHistogramOpen),
+          isInfoOpen,
+          onToggleInfo: () => setIsInfoOpen(!isInfoOpen),
         }}
-        onResetFilters={handleResetAll}
-        onOpenAbout={() => setIsAboutOpen(true)}
-        currentSort={sortCriteria}
-        onSetSort={handleSortChange}
-        viewMode={viewMode}
-        onSetViewMode={handleViewModeChange}
-        isFilmstripVisible={isFilmstripVisible}
-        onToggleFilmstrip={() => setIsFilmstripVisible(!isFilmstripVisible)}
-        isHistogramOpen={isHistogramOpen}
-        onToggleHistogram={() => setIsHistogramOpen(!isHistogramOpen)}
-        isInfoOpen={isInfoOpen}
-        onToggleInfo={() => setIsInfoOpen(!isInfoOpen)}
-      />
-
-      {/* 2. Ribbon Command Bar */}
-      <Toolbar
         currentIndex={currentIndex}
         totalImages={images.length}
         zoomPercent={zoomScale * 100}
         onOpenFiles={handleOpenFiles}
         onNext={handleNext}
         onPrevious={handlePrevious}
-        onZoomIn={() => setZoomScale((prev) => Math.min(32, prev * 1.25))}
-        onZoomOut={() => setZoomScale((prev) => Math.max(0.05, prev * 0.8))}
-        onResetZoom={() => setZoomScale(1.0)}
+        onZoomIn={() => handleZoomByFactor(1.25)}
+        onZoomOut={() => handleZoomByFactor(0.8)}
+        onResetZoom={handleOriginalSize}
         onFitToScreen={handleFitToScreen}
         onRotateLeft={() => handleTransformChange({ ...transform, rotation: (transform.rotation + 270) % 360 })}
         onRotateRight={() => handleTransformChange({ ...transform, rotation: (transform.rotation + 90) % 360 })}
@@ -522,10 +1008,7 @@ export default function App() {
         onFlipVertical={() => handleTransformChange({ ...transform, flipV: !transform.flipV })}
         isCropActive={isCropActive}
         onToggleCrop={() => {
-          setIsCropActive(!isCropActive);
-          if (!isCropActive && !cropRect) {
-            setCropRect({ x: 0.1, y: 0.1, width: 0.8, height: 0.8 });
-          }
+          setIsCropActive((prev) => !prev);
         }}
         isEditOpen={isEditOpen}
         onToggleEdit={() => setIsEditOpen(!isEditOpen)}
@@ -540,30 +1023,127 @@ export default function App() {
         onStartSlideshow={() => setIsSlideshowOpen(true)}
         onOpenExport={() => setIsExportOpen(true)}
         onOpenBatchProcess={() => setIsBatchProcessOpen(true)}
-        onLoadSamples={() => setImages(getDefaultSampleGallery())}
-      />
+        onLoadSamples={() => {
+          const curIdx = folderHistoryIndexRef.current;
+          const curHist = folderHistoryRef.current;
+          if (curIdx < 0 || curHist[curIdx] !== '__SAMPLES__') {
+            const nextHist = [...curHist.slice(0, curIdx + 1), '__SAMPLES__'];
+            const nextIdx = nextHist.length - 1;
+            folderHistoryRef.current = nextHist;
+            folderHistoryIndexRef.current = nextIdx;
+            setFolderHistory(nextHist);
+            setFolderHistoryIndex(nextIdx);
+          }
+          restoreSampleGalleryView();
+        }}
+        />
+      )}
 
-      {/* 3. Main Center Workspace: Canvas + Sidebars */}
+      {/* 3. Main Center Workspace: Canvas or Full-Screen Thumbnail Grid + Sidebars */}
       <div className="flex-1 flex overflow-hidden relative">
-        {/* Viewport Canvas (Ultra-Fast 60 FPS Zoom/Pan Engine) */}
-        <div className="flex-1 h-full relative overflow-hidden">
-          <CanvasViewer
-            currentImage={currentImage}
-            filters={filters}
-            transform={transform}
-            cropRect={cropRect}
-            onUpdateCropRect={handleCropChange}
-            watermark={watermark}
-            isCropActive={isCropActive}
-            isCompareActive={isCompareActive}
-            isLoupeActive={isLoupeActive}
-            zoomScale={zoomScale}
-            onZoomChange={setZoomScale}
-            panOffset={panOffset}
-            onPanChange={setPanOffset}
-            onFitToScreen={handleFitToScreen}
+        <div className={isThumbnailGrid ? 'flex-1 h-full flex overflow-hidden' : 'hidden'}>
+          <ThumbnailGridView
+            isActiveView={isThumbnailGrid}
+            images={images}
+            currentIndex={currentIndex}
+            theme={theme}
+            currentFolderPath={currentFolderPath}
+            parentFolderPath={parentFolderPath}
+            subFolders={subFolders}
+            canGoBack={folderHistoryIndex > 0}
+            canGoForward={folderHistoryIndex >= 0 && folderHistoryIndex < folderHistory.length - 1}
+            onFolderBack={handleFolderBack}
+            onFolderForward={handleFolderForward}
+            onNavigateFolder={(p) => navigateToFolder(p, 'push')}
+            onSelectIndex={(idx) => {
+              setPanOffset({ x: 0, y: 0 });
+              setCurrentIndex(idx);
+              handleResetAll();
+            }}
+            onOpenSingleView={(idx) => {
+              setPanOffset({ x: 0, y: 0 });
+              setCurrentIndex(idx);
+              handleResetAll();
+              setIsThumbnailGrid(false);
+            }}
+            onRemoveImage={(idx) => {
+              const next = images.filter((_, i) => i !== idx);
+              setImages(next);
+              if (currentIndex >= next.length) {
+                setCurrentIndex(Math.max(0, next.length - 1));
+              }
+            }}
+            onDeleteImages={async (ids) => {
+              const idSet = new Set(ids);
+              const targets = images.filter((img) => idSet.has(img.id));
+              const native = (window as any).dotoriNative;
+              const diskPaths = targets
+                .filter((img) => img.folderPath)
+                .map((img) => `${img.folderPath}\\${img.name}`);
+              if (diskPaths.length > 0 && native?.deleteFiles) {
+                await native.deleteFiles(diskPaths);
+              }
+              const next = images.filter((img) => !idSet.has(img.id));
+              setImages(next);
+              if (currentIndex >= next.length) {
+                setCurrentIndex(Math.max(0, next.length - 1));
+              }
+            }}
+            onOpenFiles={triggerOpenFileDialog}
+            onOpenBatchWithSelection={(selectedIds) => {
+              setBatchSelectedIds(selectedIds);
+              setIsBatchProcessOpen(true);
+            }}
           />
         </div>
+        {!isThumbnailGrid && (
+          <div ref={viewportRef} className="flex-1 h-full relative overflow-hidden">
+            <CanvasViewer
+              currentImage={currentImage}
+              preloadSrcs={
+                images.length > 1
+                  ? [
+                      images[(currentIndex + 1) % images.length]?.src,
+                      images[(currentIndex - 1 + images.length) % images.length]?.src,
+                      images.length > 2 ? images[(currentIndex + 2) % images.length]?.src : undefined,
+                    ].filter((s): s is string => Boolean(s))
+                  : []
+              }
+              filters={filters}
+              transform={transform}
+              cropRect={cropRect}
+              onUpdateCropRect={handleCropChange}
+              onCommitCrop={(rect) => {
+                handleCropChange(rect);
+                setIsCropActive(false);
+                setIsExportOpen(true);
+              }}
+              onCloseCrop={() => setIsCropActive(false)}
+              watermark={watermark}
+              isCropActive={isCropActive}
+              isCompareActive={isCompareActive}
+              isLoupeActive={isLoupeActive}
+              isFullscreen={isFullscreen}
+              zoomScale={zoomScale}
+              onZoomChange={setZoomScale}
+              isCustomZoom={isCustomZoom}
+              onCustomZoomChange={updateIsCustomZoom}
+              panOffset={panOffset}
+              onPanChange={setPanOffset}
+              onFitToScreen={handleFitToScreen}
+              onToggleFullscreen={toggleFullscreen}
+              onPrevImage={handlePrevious}
+              onNextImage={handleNext}
+              onDimensionsResolved={(id, width, height) => {
+                setImages((prev) =>
+                  prev.map((img) =>
+                    img.id === id && (img.width === 0 || img.height === 0) ? { ...img, width, height } : img
+                  )
+                );
+              }}
+            />
+          </div>
+        )}
 
         {/* Edit Studio Sidebar */}
         {isEditOpen && (
@@ -603,27 +1183,48 @@ export default function App() {
             onClose={() => setIsInfoOpen(false)}
           />
         )}
+
+        {/* Live Floating RGB Histogram HUD (Toolbar BarChart2 / H) */}
+        {isHistogramOpen && !isThumbnailGrid && (
+          <HistogramHud
+            currentImage={currentImage}
+            filters={filters}
+            transform={transform}
+            cropRect={cropRect}
+            theme={theme}
+            onClose={() => setIsHistogramOpen(false)}
+          />
+        )}
       </div>
 
-      {/* 4. Virtualized Thumbnail Filmstrip */}
-      <Filmstrip
-        images={images}
-        currentIndex={currentIndex}
-        onSelectImage={(idx) => {
-          setCurrentIndex(idx);
-          handleResetAll();
-        }}
-        onRemoveImage={(idx) => {
-          const next = images.filter((_, i) => i !== idx);
-          setImages(next);
-          if (currentIndex >= next.length) {
-            setCurrentIndex(Math.max(0, next.length - 1));
-          }
-        }}
-        onAddFiles={handleOpenFiles}
-        isVisible={isFilmstripVisible}
-        onToggleVisibility={() => setIsFilmstripVisible(!isFilmstripVisible)}
-      />
+      {/* 4. Virtualized Thumbnail Filmstrip (hidden in Fullscreen by default and in Thumbnail Grid mode) */}
+      {(!isFullscreen || isFsFilmstripOpen) && !isThumbnailGrid && (
+        <Filmstrip
+          images={images}
+          currentIndex={currentIndex}
+          onSelectImage={(idx) => {
+            setPanOffset({ x: 0, y: 0 });
+            setCurrentIndex(idx);
+            handleResetAll();
+          }}
+          onRemoveImage={(idx) => {
+            const next = images.filter((_, i) => i !== idx);
+            setImages(next);
+            if (currentIndex >= next.length) {
+              setCurrentIndex(Math.max(0, next.length - 1));
+            }
+          }}
+          onAddFiles={(fl) => handleOpenFiles(fl, 'append')}
+          isVisible={isFullscreen ? true : isFilmstripVisible}
+          onToggleVisibility={() => {
+            if (isFullscreen) {
+              setIsFsFilmstripOpen(false);
+            } else {
+              setIsFilmstripVisible(!isFilmstripVisible);
+            }
+          }}
+        />
+      )}
 
       {/* Drag & Drop Overlay */}
       {isDraggingFileOver && (
@@ -657,10 +1258,64 @@ export default function App() {
       {isExportOpen && (
         <ExportModal
           currentImage={currentImage}
+          currentFolderPath={currentFolderPath}
+          existingNames={images.map((im) => im.name)}
+          savedFolder={customExportFolder}
+          onSavedFolderChange={(folder) => {
+            setCustomExportFolder(folder);
+            try {
+              if (folder) localStorage.setItem('dotori_div_export_folder', folder);
+              else localStorage.removeItem('dotori_div_export_folder');
+            } catch {}
+          }}
           filters={filters}
           transform={transform}
           cropRect={cropRect}
           watermark={watermark}
+          onExportSaved={async (saved) => {
+            const native = (window as any).dotoriNative;
+            const norm = (p?: string | null) => (p || '').replace(/[\\/]+$/, '').toLowerCase();
+            if (
+              currentFolderPath &&
+              saved.filePath &&
+              norm(saved.directory) === norm(currentFolderPath) &&
+              native?.openImagePathWithFolder
+            ) {
+              const res = await native.openImagePathWithFolder(saved.filePath);
+              await applyNativeFolderPayload(res, 'none');
+              return;
+            }
+            const existingLower = new Set(images.map((im) => im.name.toLowerCase()));
+            let uniqueName = saved.name;
+            if (existingLower.has(uniqueName.toLowerCase())) {
+              const dot = uniqueName.lastIndexOf('.');
+              const stem = dot >= 0 ? uniqueName.slice(0, dot) : uniqueName;
+              const ext = dot >= 0 ? uniqueName.slice(dot) : '';
+              const editStem = stem.replace(/_edit(?:\(\d+\))?$/i, '') + '_edit';
+              let n = 1;
+              while (existingLower.has(`${editStem}(${n})${ext}`.toLowerCase())) {
+                n++;
+              }
+              uniqueName = `${editStem}(${n})${ext}`;
+            }
+            const newItem: ImageItem = {
+              id: `saved_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+              name: uniqueName,
+              src: saved.dataUrl,
+              originalSrc: saved.dataUrl,
+              width: saved.width,
+              height: saved.height,
+              sizeBytes: saved.sizeBytes,
+              format: saved.format,
+              lastModified: Date.now(),
+              folderPath: saved.directory || currentFolderPath || undefined,
+            };
+            const insertAt = Math.min(images.length, currentIndex + 1);
+            const updated = [...images.slice(0, insertAt), newItem, ...images.slice(insertAt)];
+            setImages(updated);
+            setCurrentIndex(insertAt);
+            handleResetAll();
+          }}
           onClose={() => setIsExportOpen(false)}
         />
       )}
@@ -668,6 +1323,12 @@ export default function App() {
       {/* 4. Windows Keyboard Shortcuts Modal */}
       {isShortcutsOpen && (
         <ShortcutsModal
+          shortcuts={shortcuts}
+          onUpdateShortcuts={(updated) => {
+            setShortcuts(updated);
+            saveShortcuts(updated);
+          }}
+          theme={theme}
           onClose={() => setIsShortcutsOpen(false)}
         />
       )}
@@ -676,15 +1337,19 @@ export default function App() {
       {isBatchProcessOpen && (
         <BatchProcessModal
           images={images}
-          currentIndex={currentIndex}
           currentFilters={filters}
           currentTransform={transform}
           currentCropRect={cropRect}
           currentWatermark={watermark}
+          initialSelectedIds={batchSelectedIds}
+          theme={theme}
           onApplyBatchToImages={(updated) => {
             setImages(updated);
           }}
-          onClose={() => setIsBatchProcessOpen(false)}
+          onClose={() => {
+            setIsBatchProcessOpen(false);
+            setBatchSelectedIds(undefined);
+          }}
         />
       )}
 

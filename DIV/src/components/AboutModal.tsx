@@ -17,13 +17,15 @@
 import React from 'react';
 import { X, ExternalLink, Globe, Sparkles, ShieldCheck, Heart } from 'lucide-react';
 
+declare const __APP_VERSION__: string | undefined;
+
 interface AboutModalProps {
   onClose: () => void;
 }
 
 export const AboutModal: React.FC<AboutModalProps> = ({ onClose }) => {
-  // Build timestamp in format dotori_iv_YYYYMMDD_HHmm
-  const buildDateStr = 'dotori_iv_20261010_1530';
+  // Build timestamp injected automatically at build time in format DIV-YYYYMMDD_HHMM
+  const buildDateStr = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'DIV-DEV_BUILD';
 
   return (
     <div 
@@ -37,7 +39,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({ onClose }) => {
         {/* Top Header */}
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-neutral-800 bg-neutral-950/70">
           <div className="flex items-center gap-2.5">
-            <img src="/app_icon.svg" alt="Dotori Icon" className="w-6 h-6 rounded shadow" />
+            <img src="./icon.png" alt="Dotori Icon" className="w-6 h-6 rounded shadow" onError={(e) => { (e.target as HTMLImageElement).src = './favicon.png'; }} />
             <span className="font-semibold text-sm tracking-tight text-white">Dotori Image Viewer 정보</span>
           </div>
           <button
@@ -53,7 +55,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({ onClose }) => {
           {/* Logo & Hero */}
           <div className="flex flex-col items-center text-center pb-2">
             <div className="w-16 h-16 rounded-2xl bg-gradient-to-b from-neutral-800 to-neutral-950 border border-neutral-700/60 p-2.5 flex items-center justify-center shadow-lg mb-3">
-              <img src="/app_icon.svg" alt="Dotori App" className="w-full h-full object-contain" />
+              <img src="./icon.png" alt="Dotori App" className="w-full h-full object-contain" onError={(e) => { (e.target as HTMLImageElement).src = './favicon.png'; }} />
             </div>
             <h2 className="text-base font-bold text-white tracking-tight">도토리 이미지 뷰어 (Dotori IV)</h2>
             <p className="text-neutral-400 text-[11px] mt-0.5">초경량 초고속 차세대 이미지 뷰어 & 미디어 프로세서</p>

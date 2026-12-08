@@ -1,0 +1,18 @@
+Dotori Tools - D4kD
+Copyright 2026 Dotori Tools Family
+
+This product includes software developed at Dotori Tools.
+Licensed under the Apache License, Version 2.0 (the "License").
+
+Third-Party Components & License Notices:
+1. FFmpeg (ffmpeg-static)
+   - License: GNU General Public License v3.0 or later (GPL-3.0-or-later)
+   - Source Code: https://ffmpeg.org/ and https://github.com/eugeneware/ffmpeg-static
+   - Note: FFmpeg is invoked strictly as an external independent process.
+2. yt-dlp / youtube-dl-exec
+   - License: The Unlicense (Public Domain)
+
+Legal & Compliance Disclaimer:
+This application is strictly designed for archiving content for which the user holds legitimate rights.
+The user bears sole and exclusive responsibility for compliance with YouTube Terms of Service and all applicable copyright laws.
+Dotori Tools disclaims all liability for any copyright infringement or unauthorized content retrieval.

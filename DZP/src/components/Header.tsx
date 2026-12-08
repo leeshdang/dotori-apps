@@ -79,30 +79,34 @@ export const Header: React.FC<HeaderProps> = ({
         </button>
 
         {/* Acorn Master Icon Badge */}
-        <div className="relative p-0.5 rounded-xl bg-gradient-to-br from-pink-500 via-indigo-500 to-sky-400 shadow-sm shadow-pink-500/20">
-          <div className={`w-9 h-9 rounded-[10px] flex items-center justify-center overflow-hidden ${
-            isLight ? 'bg-white' : 'bg-[#12131D]'
-          }`}>
-            <img
-              src="./icon.png"
-              alt="Dotori Zip"
-              className="w-7 h-7 object-contain drop-shadow"
-              onError={(e) => {
-                (e.target as HTMLElement).style.display = 'none';
-              }}
-            />
+        {!(typeof window !== 'undefined' && Boolean((window as any).dotoriNative)) && (
+          <div className="relative p-0.5 rounded-xl bg-gradient-to-br from-pink-500 via-indigo-500 to-sky-400 shadow-sm shadow-pink-500/20">
+            <div className={`w-9 h-9 rounded-[10px] flex items-center justify-center overflow-hidden ${
+              isLight ? 'bg-white' : 'bg-[#12131D]'
+            }`}>
+              <img
+                src="./icon.png"
+                alt="Dotori Zip"
+                className="w-7 h-7 object-contain drop-shadow"
+                onError={(e) => {
+                  (e.target as HTMLElement).style.display = 'none';
+                }}
+              />
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Title & Badges */}
         <div className="flex items-center gap-2">
-          <h1 className={`text-lg font-bold ${
-            isLight
-              ? 'text-slate-900'
-              : 'bg-gradient-to-r from-white via-indigo-100 to-pink-200 bg-clip-text text-transparent'
-          }`}>
-            {t.appName}
-          </h1>
+          {!(typeof window !== 'undefined' && Boolean((window as any).dotoriNative)) && (
+            <h1 className={`text-lg font-bold ${
+              isLight
+                ? 'text-slate-900'
+                : 'bg-gradient-to-r from-white via-indigo-100 to-pink-200 bg-clip-text text-transparent'
+            }`}>
+              {t.appName}
+            </h1>
+          )}
           <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-pink-500/20 text-pink-500 dark:text-pink-300 border border-pink-500/30">
             DZP
           </span>

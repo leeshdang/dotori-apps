@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   PackagePlus, FolderOpen, FolderArchive, CheckCircle2, 
   Settings as SettingsIcon, HelpCircle, HardDriveDownload, 
@@ -22,8 +22,16 @@ import { ArchiveViewer } from './components/ArchiveViewer';
 export const App: React.FC = () => {
 
   const [theme, setTheme] = useState<'dotori' | 'fresh-white'>(() => {
-    return (localStorage.getItem('dotori_theme') as 'dotori' | 'fresh-white') || 'dotori';
+    return localStorage.getItem('dotori_theme_user') === 'dotori' ? 'dotori' : 'fresh-white';
   });
+
+  const handleSelectTheme = (nextTheme: 'dotori' | 'fresh-white') => {
+    setTheme(nextTheme);
+    try {
+      localStorage.setItem('dotori_theme_user', nextTheme);
+      localStorage.setItem('dotori_theme', nextTheme);
+    } catch {}
+  };
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -65,7 +73,12 @@ export const App: React.FC = () => {
   const [isAboutOpen, setIsAboutOpen] = useState<boolean>(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
   const [isCompressOpen, setIsCompressOpen] = useState<boolean>(false);
+  const isCompressOpenRef = useRef<boolean>(false);
+  useEffect(() => {
+    isCompressOpenRef.current = isCompressOpen;
+  }, [isCompressOpen]);
   const [isExtractOpen, setIsExtractOpen] = useState<boolean>(false);
+  const [extractTargetPath, setExtractTargetPath] = useState<string>('');
   const [isProgressOpen, setIsProgressOpen] = useState<boolean>(false);
 
   // Settings state
@@ -87,6 +100,7 @@ export const App: React.FC = () => {
   const [isError, setIsError] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string>('');
   const [resultPath, setResultPath] = useState<string>('');
+  const progressAutoCloseTimerRef = useRef<number | null>(null);
 
   // Drag & drop highlight
   const [isDraggingOver, setIsDraggingOver] = useState<boolean>(false);
@@ -95,31 +109,54 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (!window.electronAPI) return;
 
-    const unsubsProgress = window.electronAPI.onProgress((data) => {
-      setProgressPercent(data.percent);
-      setProgressRaw(data.raw);
-    });
+    let unsubsProgress: (() => void) | undefined;
+    let unsubsCli: (() => void) | undefined;
 
-    const unsubsCli = window.electronAPI.onCliAction((data: CliActionData) => {
-      handleCliAction(data);
-    });
+    if (typeof window.electronAPI.onProgress === 'function') {
+      try {
+        unsubsProgress = window.electronAPI.onProgress((data) => {
+          setProgressPercent(data.percent);
+          setProgressRaw(data.raw);
+        });
+      } catch (err) {
+        console.warn('onProgress error:', err);
+      }
+    }
+
+    if (typeof window.electronAPI.onCliAction === 'function') {
+      try {
+        unsubsCli = window.electronAPI.onCliAction((data: CliActionData) => {
+          handleCliAction(data);
+        });
+      } catch (err) {
+        console.warn('onCliAction error:', err);
+      }
+    }
 
     return () => {
-      unsubsProgress();
-      unsubsCli();
+      if (typeof unsubsProgress === 'function') unsubsProgress();
+      if (typeof unsubsCli === 'function') unsubsCli();
     };
   }, []);
 
   // Handle Explorer Context Menu / CLI actions
+  const isArchiveFilePath = (filePath: string) => {
+    const lower = filePath.toLowerCase();
+    return /\.(zip|7z|rar|tar|gz|tgz|bz2|tbz2|xz|txz|iso|cab|wim|alz|egg|z|001)$/.test(lower);
+  };
+
   const handleCliAction = async (data: CliActionData) => {
     if (!data.targets || data.targets.length === 0) return;
     const cleanTargets = data.targets.filter(t => t && typeof t === 'string' && !t.startsWith('-'));
     if (cleanTargets.length === 0) return;
 
-    if (data.mode === 'compress') {
-      setCompressFiles(cleanTargets);
-      setIsCompressOpen(true);
-    } else if (data.mode === 'quick-zip') {
+    if ((data.mode === 'compress' || data.mode === 'quick-zip') && cleanTargets.length === 1 && isArchiveFilePath(cleanTargets[0])) {
+      await loadArchive(cleanTargets[0]);
+      setIsExtractOpen(true);
+      return;
+    }
+
+    if (data.mode === 'compress' || data.mode === 'quick-zip') {
       const first = cleanTargets[0];
       const lastSlash = Math.max(first.lastIndexOf('\\'), first.lastIndexOf('/'));
       const dir = lastSlash > 0 ? first.substring(0, lastSlash) : (first.includes(':') ? first.substring(0, 3) : 'C:\\');
@@ -128,27 +165,42 @@ export const App: React.FC = () => {
       if (!baseName || baseName.startsWith('-')) baseName = 'Archive';
       const targetZip = `${dir}\\${baseName}.zip`;
 
-      handleStartCompress({
-        targetPath: targetZip,
-        sourcePaths: cleanTargets,
-        format: 'zip',
-        compressionLevel: 5,
-        splitSize: 'none',
-        cpuThreads: 0,
-      });
+      handleStartCompress(
+        {
+          targetPath: targetZip,
+          sourcePaths: cleanTargets,
+          format: (defaultFormat as any) || 'zip',
+          compressionLevel: defaultLevel ?? 5,
+          splitSize: 'none',
+          cpuThreads: cpuThreads ?? 0,
+          autoRename: true,
+        } as any,
+        true
+      );
+    } else if (data.mode === 'compress-dialog') {
+      setCompressFiles((prev) =>
+        isCompressOpenRef.current
+          ? Array.from(new Set([...prev, ...cleanTargets]))
+          : cleanTargets
+      );
+      setIsCompressOpen(true);
     } else if (data.mode === 'open') {
       await loadArchive(cleanTargets[0]);
     } else if (data.mode === 'extract') {
+      setExtractTargetPath(cleanTargets[0]);
       await loadArchive(cleanTargets[0]);
       setIsExtractOpen(true);
     } else if (data.mode === 'extract-here') {
       const archivePath = cleanTargets[0];
       const lastSlash = Math.max(archivePath.lastIndexOf('\\'), archivePath.lastIndexOf('/'));
       const outputDir = lastSlash > 0 ? archivePath.substring(0, lastSlash) : 'C:\\';
-      handleStartExtract({
-        archivePath,
-        outputDir,
-      });
+      handleStartExtract(
+        {
+          archivePath,
+          outputDir,
+        },
+        true
+      );
     } else if (data.mode === 'extract-to-folder') {
       const archivePath = cleanTargets[0];
       const lastSlash = Math.max(archivePath.lastIndexOf('\\'), archivePath.lastIndexOf('/'));
@@ -156,24 +208,36 @@ export const App: React.FC = () => {
       let baseName = lastSlash >= 0 ? archivePath.substring(lastSlash + 1) : 'Extracted';
       baseName = baseName.replace(/\.[^/.]+$/, '');
       const outputDir = `${dir}\\${baseName}`;
-      handleStartExtract({
-        archivePath,
-        outputDir,
-      });
+      handleStartExtract(
+        {
+          archivePath,
+          outputDir,
+          autoRenameDir: true,
+        } as any,
+        true
+      );
     }
   };
 
   // Load and inspect archive
-  const loadArchive = async (archivePath: string) => {
+  const loadArchive = async (archivePath: string, password?: string) => {
     if (!window.electronAPI) return;
     setStatus('busy');
     try {
-      const data = await window.electronAPI.listArchive(archivePath);
+      const data = await window.electronAPI.listArchive(archivePath, password);
       setCurrentArchive(data.info);
       setArchiveItems(data.items);
       setStatus('ready');
     } catch (err: any) {
-      alert(err.message || '아카이브를 열 수 없습니다.');
+      const msg = String(err?.message || '');
+      if (/wrong password|encrypted|password|암호/i.test(msg)) {
+        const inputPw = window.prompt('암호가 설정된 압축 파일입니다. 비밀번호를 입력하세요:');
+        if (inputPw !== null && inputPw !== '') {
+          await loadArchive(archivePath, inputPw);
+          return;
+        }
+      }
+      alert(msg || '아카이브를 열 수 없습니다.');
       setStatus('failed');
     }
   };
@@ -196,8 +260,12 @@ export const App: React.FC = () => {
   };
 
   // Start Compress
-  const handleStartCompress = async (options: CompressOptions) => {
+  const handleStartCompress = async (options: CompressOptions, autoClose = false) => {
     if (!window.electronAPI) return;
+    if (progressAutoCloseTimerRef.current) {
+      window.clearTimeout(progressAutoCloseTimerRef.current);
+      progressAutoCloseTimerRef.current = null;
+    }
     setIsCompressOpen(false);
     setProgressType('compress');
     setProgressPercent(0);
@@ -211,11 +279,25 @@ export const App: React.FC = () => {
 
     try {
       const res = await window.electronAPI.compress(options);
-      if (res.success) {
+      if (res?.success) {
+        setProgressPercent(100);
+        setProgressRaw('완료');
         setIsCompleted(true);
         setStatus('done');
         // If created archive, load it
-        loadArchive(res.targetPath);
+        if (res.targetPath) {
+          loadArchive(res.targetPath);
+        }
+        if (autoClose) {
+          progressAutoCloseTimerRef.current = window.setTimeout(() => {
+            setIsProgressOpen(false);
+            progressAutoCloseTimerRef.current = null;
+          }, 500);
+        }
+      } else {
+        setIsError(true);
+        setErrorMessage((res as any)?.error || '압축 결과를 확인할 수 없습니다.');
+        setStatus('failed');
       }
     } catch (err: any) {
       setIsError(true);
@@ -225,8 +307,12 @@ export const App: React.FC = () => {
   };
 
   // Start Extract
-  const handleStartExtract = async (options: ExtractOptions) => {
+  const handleStartExtract = async (options: ExtractOptions, autoClose = false) => {
     if (!window.electronAPI) return;
+    if (progressAutoCloseTimerRef.current) {
+      window.clearTimeout(progressAutoCloseTimerRef.current);
+      progressAutoCloseTimerRef.current = null;
+    }
     setIsExtractOpen(false);
     setProgressType('extract');
     setProgressPercent(0);
@@ -240,9 +326,21 @@ export const App: React.FC = () => {
 
     try {
       const res = await window.electronAPI.extract(options);
-      if (res.success) {
+      if (res?.success) {
+        setProgressPercent(100);
+        setProgressRaw('완료');
         setIsCompleted(true);
         setStatus('done');
+        if (autoClose) {
+          progressAutoCloseTimerRef.current = window.setTimeout(() => {
+            setIsProgressOpen(false);
+            progressAutoCloseTimerRef.current = null;
+          }, 500);
+        }
+      } else {
+        setIsError(true);
+        setErrorMessage((res as any)?.error || '압축 풀기 결과를 확인할 수 없습니다.');
+        setStatus('failed');
       }
     } catch (err: any) {
       setIsError(true);
@@ -252,15 +350,23 @@ export const App: React.FC = () => {
   };
 
   // Test integrity
-  const handleTestArchive = async () => {
+  const handleTestArchive = async (password?: string) => {
     if (!window.electronAPI || !currentArchive) return;
     try {
       setStatus('busy');
-      const res = await window.electronAPI.testArchive(currentArchive.path);
+      await window.electronAPI.testArchive(currentArchive.path, password);
       alert(t.testSuccess);
       setStatus('ready');
     } catch (err: any) {
-      alert(`${t.testFail}\n\n${err.message}`);
+      const msg = String(err?.message || '');
+      if (!password && /wrong password|encrypted|password|암호/i.test(msg)) {
+        const inputPw = window.prompt('암호가 설정된 파일입니다. 무결성 검사를 위해 비밀번호를 입력하세요:');
+        if (inputPw !== null && inputPw !== '') {
+          await handleTestArchive(inputPw);
+          return;
+        }
+      }
+      alert(`${t.testFail}\n\n${msg}`);
       setStatus('failed');
     }
   };
@@ -373,7 +479,7 @@ export const App: React.FC = () => {
         {/* 7-Item Mandatory Hamburger Menu */}
         <HamburgerMenu
           theme={theme}
-          onSelectTheme={setTheme}
+          onSelectTheme={handleSelectTheme}
           isOpen={isMenuOpen}
           onClose={() => setIsMenuOpen(false)}
           lang={lang}
@@ -440,7 +546,7 @@ export const App: React.FC = () => {
           <div className={`h-5 w-px mx-1 ${isLight ? 'bg-slate-200' : 'bg-white/10'}`} />
 
           <button
-            onClick={handleTestArchive}
+            onClick={() => handleTestArchive()}
             disabled={!currentArchive}
             className={`flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-medium transition cursor-pointer ${
               currentArchive
@@ -625,7 +731,7 @@ export const App: React.FC = () => {
         isOpen={isExtractOpen}
         onClose={() => setIsExtractOpen(false)}
         lang={lang}
-        archivePath={currentArchive?.path || ''}
+        archivePath={currentArchive?.path || extractTargetPath}
         onStartExtract={handleStartExtract}
       />
 

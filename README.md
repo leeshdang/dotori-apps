@@ -5,33 +5,33 @@
 
 ---
 
-## 📦 포함된 오픈소스 애플리케이션 목록
+## 📦 포함된 오픈소스 애플리케이션 목록 (9종)
 
 | 앱 ID | 앱 이름 | 플랫폼 / 기술 스택 | 주요 기능 | 폴더 경로 |
 | :---: | :--- | :--- | :--- | :--- |
-| **DIV** | **Dotori Image Viewer** | C# .NET 8 / WPF & Web | 초고속 이미지 뷰어, 폴더 탐색 및 EXIF 정보 | [`/DIV`](./DIV) |
-| **DVE** | **Dotori Video Editor** | React + Vite + Web / Electron | 쇼츠, 릴스, 틱톡 특화 숏폼 비디오 편집기 | [`/DVE`](./DVE) |
-| **DSA** | **Dotori Search All** | C# .NET 8 / WPF | 초고속 파일/폴더 실시간 색인 검색기 | [`/DSA`](./DSA) |
-| **DDC** | **Dotori Disk Check** | C# .NET 8 / WPF | 트리맵 시각화 기반 초고속 디스크 용량 분석기 | [`/DDC`](./DDC) |
-| **DZP** | **Dotori Zip** | React + Vite + WebView2 | 초고속 압축 및 압축 해제 아카이브 매니저 | [`/DZP`](./DZP) |
-| **DCB** | **Dotori Clip Board** | React + Vite + WebView2 | 스마트 클립보드 히스토리 및 검색 도구 | [`/DCB`](./DCB) |
-| **DFE** | **Dotori File Explorer** | React + Vite + WebView2 | 탭 브라우징 지원 모던 파일 탐색기 | [`/DFE`](./DFE) |
-| **DCT** | **Dotori Capture** | React + Vite + WebView2 | 고정밀 화면 캡처, 스크롤 캡처 및 주석 에디터 | [`/DCT`](./DCT) |
-| **DPF** | **Dotori PDF Studio** | React + Vite + WebView2 | 초경량 로컬 오프라인 PDF 올인원 유틸리티 (병합/분할/서명/압축) | [`/DPF`](./DPF) |
+| **DIV** | **Dotori Image Viewer** | C# .NET 8 / WPF & Web | 0.03초 초고속 이미지 뷰어, 필터 보정, 일괄 변환 및 EXIF 정보 | [`/DIV`](./DIV) |
+| **DMP** | **Dotori MP3 Player** | React + Vite + WebView2 / Android | 10밴드 EQ, 오디오 FX, 싱크 가사 및 비주얼라이저 플레이어 | [`/DMP`](./DMP) |
+| **D4kD** | **Dotori 4k Downloader** | React + Vite + WebView2 / Electron | 4K/8K 영상 및 고음질 MP3/M4A 무손실 다운로더 | [`/D4kD`](./D4kD) |
+| **DSR** | **Dotori Screen Recorder** | React + Vite + WebView2 / Android | 워터마크·시간제한 없는 4K 60fps 화면 녹화, 웹캠 PiP & GIF 변환 | [`/DSR`](./DSR) |
+| **DZP** | **Dotori Zip** | React + Vite + WebView2 | 광고 없는 멀티스레딩 초고속 압축 및 분할/AES-256 암호화 아카이버 | [`/DZP`](./DZP) |
+| **DVE** | **Dotori Video Editor** | React + Vite + WebView2 / Android | 쇼츠, 릴스, 틱톡 특화 숏폼 컷 편집·필터·자막 에디터 | [`/DVE`](./DVE) |
+| **DCB** | **Dotori Clip Board** | React + Vite + WebView2 | 복사 이력 보관, 코드 스니펫 금고 및 원클릭 텍스트 변환기 | [`/DCB`](./DCB) |
+| **DCT** | **Dotori Capture** | React + Vite + WebView2 / Android | 고정밀 화면 캡처, 원클릭 클립보드 복사 및 주석/모자이크 에디터 | [`/DCT`](./DCT) |
+| **DPS** | **Dotori PDF Studio** | React + Vite + WebView2 / Web | 서버 전송 없는 100% 로컬 오프라인 PDF 병합·분할·변환 스튜디오 | [`/DPS`](./DPS) |
 
 ---
 
 ## 🛠️ 앱별 빌드 방법 요약 (Build Instructions)
 
-### 1) Web / WebView2 기반 앱 (DVE, DZP, DCB, DFE, DCT, DIV-Web)
+### 1) Web / WebView2 기반 앱 (DMP, D4kD, DSR, DZP, DVE, DCB, DCT, DPS)
 * **환경**: Node.js 18+, npm
 * **설치**: 각 폴더로 이동 후 `npm install`
 * **개발 실행**: `npm run dev`
-* **Windows 초경량 단일 설치 파일 빌드**: `npm run dist:win` (WebView2 기반, 약 0.7MB ~ 1.9MB)
+* **Windows 초경량 단일 설치 파일 빌드**: `npm run dist:win` (WebView2 기반, 약 0.9MB ~ 2.0MB)
 
-### 2) C# .NET 기반 네이티브 앱 (DIV, DSA, DDC)
+### 2) C# .NET 기반 네이티브 앱 (DIV)
 * **환경**: .NET 8.0 SDK 이상, Visual Studio 2022
-* **빌드**: 각 폴더의 `.sln` 파일을 Visual Studio에서 열거나 CLI 실행:
+* **빌드**: `.sln` 파일을 Visual Studio에서 열거나 CLI 실행:
   ```bash
   dotnet build -c Release
   dotnet publish -c Release -r win-x64 --self-contained

@@ -137,7 +137,7 @@ LIMIT 50;`,
 export const App: React.FC = () => {
 
   const [theme, setTheme] = useState<'dotori' | 'fresh-white'>(() => {
-    return (localStorage.getItem('dotori_theme') as 'dotori' | 'fresh-white') || 'dotori';
+    return localStorage.getItem('dotori_theme_user') === 'dotori' ? 'dotori' : 'fresh-white';
   });
 
   useEffect(() => {
@@ -251,7 +251,7 @@ export const App: React.FC = () => {
       localStorage.setItem('dotori_clipboard_history', JSON.stringify(clips));
     } catch (e) {}
 
-    if (window.electronAPI) {
+    if (typeof window.electronAPI?.saveHistory === 'function') {
       window.electronAPI.saveHistory(clips);
     }
   }, [clips]);
@@ -263,17 +263,20 @@ export const App: React.FC = () => {
     } catch (e) {}
   }, [snippets]);
 
-  // Load from Electron IPC if available
+  // Load from Electron IPC if available (guarded for DotoriHost WebView2)
   useEffect(() => {
-    if (window.electronAPI) {
-      window.electronAPI.getHistory().then((history) => {
+    const api = window.electronAPI;
+    if (typeof api?.getHistory === 'function') {
+      api.getHistory().then((history) => {
         if (history && history.length > 0) {
           setClips(history);
           setSelectedId(history[0].id);
         }
-      });
+      }).catch(() => {});
+    }
 
-      const removeListener = window.electronAPI.onClipboardChanged((newClip) => {
+    if (typeof api?.onClipboardChanged === 'function') {
+      const removeListener = api.onClipboardChanged((newClip) => {
         setClips((prev) => {
           // Avoid duplicate top item
           if (prev.length > 0 && prev[0].content === newClip.content) {
@@ -292,42 +295,47 @@ export const App: React.FC = () => {
       });
 
       return () => {
-        removeListener();
+        if (typeof removeListener === 'function') removeListener();
       };
     }
   }, []);
 
-  // Web Fallback: Poll clipboard when window focused if monitoring is on
+  // Web / WebView2 Fallback: Poll clipboard when window focused if monitoring is on
   useEffect(() => {
-    if (window.electronAPI) return; // Electron has native polling
+    if (typeof window.electronAPI?.onClipboardChanged === 'function') return; // Electron has native push
 
     let lastText = '';
     const interval = setInterval(async () => {
       if (!isMonitoring || !document.hasFocus()) return;
       try {
-        if (navigator.clipboard && navigator.clipboard.readText) {
-          const text = await navigator.clipboard.readText();
-          if (text && text.trim() && text !== lastText) {
-            lastText = text;
-            setClips((prev) => {
-              if (prev.length > 0 && prev[0].content === text) return prev;
-              const detected = detectClipType(text);
-              const newClip: ClipItem = {
-                id: 'clip_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6),
-                type: detected.type,
-                languageDetected: detected.language,
-                content: text,
-                timestamp: Date.now(),
-                isPinned: false,
-                tags: [],
-                charCount: text.length,
-                lineCount: text.split('\n').length,
-                hasSecret: hasSecret(text),
-                copyCount: 0
-              };
-              return [newClip, ...prev.slice(0, 499)];
-            });
-          }
+        let text = '';
+        const native = (window as any).dotoriNative;
+        if (typeof native?.readClipboardPayload === 'function') {
+          const cur = await native.readClipboardPayload();
+          if (cur?.type === 'text' && cur?.content) text = cur.content;
+        } else if (navigator.clipboard && navigator.clipboard.readText) {
+          text = await navigator.clipboard.readText();
+        }
+        if (text && text.trim() && text !== lastText) {
+          lastText = text;
+          setClips((prev) => {
+            if (prev.length > 0 && prev[0].content === text) return prev;
+            const detected = detectClipType(text);
+            const newClip: ClipItem = {
+              id: 'clip_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6),
+              type: detected.type,
+              languageDetected: detected.language,
+              content: text,
+              timestamp: Date.now(),
+              isPinned: false,
+              tags: [],
+              charCount: text.length,
+              lineCount: text.split('\n').length,
+              hasSecret: hasSecret(text),
+              copyCount: 0
+            };
+            return [newClip, ...prev.slice(0, 499)];
+          });
         }
       } catch (err) {
         // clipboard access denied or not permitted
@@ -340,7 +348,7 @@ export const App: React.FC = () => {
   const handleToggleMonitoring = () => {
     setIsMonitoring((prev) => {
       const next = !prev;
-      if (window.electronAPI) {
+      if (typeof window.electronAPI?.setMonitoring === 'function') {
         window.electronAPI.setMonitoring(next);
       }
       showToast(next ? t.engineActive : t.enginePaused);
@@ -351,9 +359,56 @@ export const App: React.FC = () => {
   // Quick Capture from OS clipboard
   const handleQuickCapture = async () => {
     try {
-      if (window.electronAPI) {
-        const cur = await window.electronAPI.readCurrent();
+      const native = (window as any).dotoriNative;
+      if (typeof native?.readClipboardPayload === 'function') {
+        const cur = await native.readClipboardPayload();
         if (cur && cur.content) {
+          const detected = detectClipType(cur.content);
+          const newClip: ClipItem = {
+            id: 'clip_' + Date.now(),
+            type: cur.type === 'image' ? 'image' : detected.type,
+            languageDetected: detected.language,
+            content: cur.content,
+            width: cur.width,
+            height: cur.height,
+            timestamp: Date.now(),
+            isPinned: false,
+            tags: [],
+            charCount: cur.content.length,
+            lineCount: cur.content.split('\n').length,
+            hasSecret: hasSecret(cur.content),
+            copyCount: 0
+          };
+          setClips((prev) => [newClip, ...prev]);
+          setSelectedId(newClip.id);
+          showToast(t.copiedToast);
+          return;
+        }
+      }
+
+      if (typeof window.electronAPI?.readCurrent === 'function') {
+        const cur: any = await window.electronAPI.readCurrent();
+        if (typeof cur === 'string' && cur.trim()) {
+          const detected = detectClipType(cur);
+          const newClip: ClipItem = {
+            id: 'clip_' + Date.now(),
+            type: detected.type,
+            languageDetected: detected.language,
+            content: cur,
+            timestamp: Date.now(),
+            isPinned: false,
+            tags: [],
+            charCount: cur.length,
+            lineCount: cur.split('\n').length,
+            hasSecret: hasSecret(cur),
+            copyCount: 0
+          };
+          setClips((prev) => [newClip, ...prev]);
+          setSelectedId(newClip.id);
+          showToast(t.copiedToast);
+          return;
+        }
+        if (cur && typeof cur === 'object' && cur.content) {
           const detected = detectClipType(cur.content);
           const newClip: ClipItem = {
             id: 'clip_' + Date.now(),
@@ -409,7 +464,7 @@ export const App: React.FC = () => {
 
   // Copy clip content to OS clipboard
   const handleCopyText = (text: string) => {
-    if (window.electronAPI) {
+    if (typeof window.electronAPI?.writeText === 'function') {
       window.electronAPI.writeText(text);
     } else if (navigator.clipboard) {
       navigator.clipboard.writeText(text);
@@ -425,10 +480,18 @@ export const App: React.FC = () => {
 
   const handleCopyClip = (clip: ClipItem, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (clip.type === 'image' && window.electronAPI) {
-      window.electronAPI.writeImage(clip.content);
-      showToast(t.copiedToast);
-      return;
+    if (clip.type === 'image') {
+      if (typeof window.electronAPI?.writeImage === 'function') {
+        window.electronAPI.writeImage(clip.content);
+        showToast(t.copiedToast);
+        return;
+      }
+      const native = (window as any).dotoriNative;
+      if (typeof native?.writeClipboardImage === 'function') {
+        native.writeClipboardImage(clip.content);
+        showToast(t.copiedToast);
+        return;
+      }
     }
     handleCopyText(clip.content);
   };
@@ -577,7 +640,7 @@ export const App: React.FC = () => {
       output = clips.map((c) => c.content).join('\n\n====================\n\n');
     }
 
-    if (window.electronAPI) {
+    if (typeof window.electronAPI?.exportData === 'function') {
       const res = await window.electronAPI.exportData(output, format);
       if (res.success) showToast('파일로 내보내기가 완료되었습니다!');
     } else {
@@ -593,7 +656,7 @@ export const App: React.FC = () => {
 
   // Import Data
   const handleImportData = async () => {
-    if (window.electronAPI) {
+    if (typeof window.electronAPI?.importData === 'function') {
       const res = await window.electronAPI.importData();
       if (res && res.success && Array.isArray(res.data)) {
         setClips((prev) => [...res.data, ...prev]);

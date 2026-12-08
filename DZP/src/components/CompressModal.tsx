@@ -39,6 +39,7 @@ export const CompressModal: React.FC<CompressModalProps> = ({
   const [customSplitUnit, setCustomSplitUnit] = useState<string>('m');
   const [password, setPassword] = useState<string>('');
   const [showPassword, setShowPassword] = useState<boolean>(false);
+  const [encryptionMethod, setEncryptionMethod] = useState<'aes256' | 'zipcrypto'>('aes256');
   const [encryptHeader, setEncryptHeader] = useState<boolean>(false);
 
   // Auto-generate default output path when files change
@@ -119,6 +120,7 @@ export const CompressModal: React.FC<CompressModalProps> = ({
       compressionLevel: level,
       splitSize: finalSplitSize,
       password: password || undefined,
+      encryptionMethod: format === 'zip' && password ? encryptionMethod : undefined,
       encryptHeader: format === '7z' ? encryptHeader : false,
       cpuThreads,
     });
@@ -386,6 +388,46 @@ export const CompressModal: React.FC<CompressModalProps> = ({
                 {showPassword ? '숨기기' : '보기'}
               </button>
             </div>
+
+            {format === 'zip' && password && (
+              <div className="space-y-1.5 pt-1">
+                <label className={`text-xs font-semibold ${isLight ? 'text-slate-700' : 'text-gray-300'}`}>{t.encryptionMethod}</label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setEncryptionMethod('aes256')}
+                    className={`px-3 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer text-left ${
+                      encryptionMethod === 'aes256'
+                        ? 'bg-pink-500/15 border-pink-500 text-pink-500'
+                        : isLight
+                        ? 'bg-white border-slate-300 text-slate-700 hover:bg-slate-100'
+                        : 'bg-black/40 border-white/10 text-gray-300 hover:bg-white/10'
+                    }`}
+                  >
+                    {t.encAes256}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEncryptionMethod('zipcrypto')}
+                    className={`px-3 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer text-left ${
+                      encryptionMethod === 'zipcrypto'
+                        ? 'bg-amber-500/15 border-amber-500 text-amber-500'
+                        : isLight
+                        ? 'bg-white border-slate-300 text-slate-700 hover:bg-slate-100'
+                        : 'bg-black/40 border-white/10 text-gray-300 hover:bg-white/10'
+                    }`}
+                  >
+                    {t.encZipCrypto}
+                  </button>
+                </div>
+                {encryptionMethod === 'zipcrypto' && (
+                  <p className="text-[11px] text-amber-500 flex items-center gap-1">
+                    <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+                    <span>{t.encZipCryptoHint}</span>
+                  </p>
+                )}
+              </div>
+            )}
 
             {format === '7z' && password && (
               <label className="flex items-center gap-2 text-xs text-pink-500 cursor-pointer pt-1 font-medium">

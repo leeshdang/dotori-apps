@@ -15,15 +15,15 @@
  */
 
 import React, { useState } from 'react';
-import { 
-  Menu as MenuIcon, 
-  Smartphone, 
-  Monitor, 
-  Copy, 
-  Plus, 
-  Wrench, 
-  Globe, 
-  Activity, 
+import {
+  Menu as MenuIcon,
+  Smartphone,
+  Monitor,
+  Copy,
+  Plus,
+  Wrench,
+  Globe,
+  Activity,
   Pause,
   Download
 } from 'lucide-react';
@@ -82,23 +82,27 @@ export const Header: React.FC<HeaderProps> = ({
         </button>
 
         {/* Master Icon Badge */}
-        <div className="p-1.5 rounded-xl bg-gradient-to-tr from-pink-500 to-indigo-500 shadow-md shadow-pink-500/20 flex items-center justify-center">
-          <img
-            src="/icon.png"
-            alt="Dotori Master Icon"
-            className="w-5 h-5 object-contain"
-            onError={(e) => {
-              // fallback if icon not found
-              (e.target as HTMLElement).style.display = 'none';
-            }}
-          />
-        </div>
+        {!(typeof window !== 'undefined' && Boolean((window as any).dotoriNative)) && (
+          <div className="p-1.5 rounded-xl bg-gradient-to-tr from-pink-500 to-indigo-500 shadow-md shadow-pink-500/20 flex items-center justify-center">
+            <img
+              src="/icon.png"
+              alt="Dotori Master Icon"
+              className="w-5 h-5 object-contain"
+              onError={(e) => {
+                // fallback if icon not found
+                (e.target as HTMLElement).style.display = 'none';
+              }}
+            />
+          </div>
+        )}
 
         {/* Title, Tag, Dynamic Version */}
         <div className="flex items-center gap-2">
-          <h1 className="text-base font-bold tracking-tight bg-gradient-to-r from-white via-indigo-200 to-pink-300 bg-clip-text text-transparent">
-            {t.appTitle}
-          </h1>
+          {!(typeof window !== 'undefined' && Boolean((window as any).dotoriNative)) && (
+            <h1 className="text-base font-bold tracking-tight bg-gradient-to-r from-white via-indigo-200 to-pink-300 bg-clip-text text-transparent">
+              {t.appTitle}
+            </h1>
+          )}
           <span className="font-mono text-xs px-2 py-0.5 rounded-md bg-pink-500/20 text-pink-400 font-bold border border-pink-500/30">
             DCB
           </span>
@@ -116,11 +120,10 @@ export const Header: React.FC<HeaderProps> = ({
         {/* Engine Status Pill */}
         <button
           onClick={onToggleMonitoring}
-          className={`flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-medium transition backdrop-blur-md ${
-            isMonitoring
+          className={`flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-medium transition backdrop-blur-md ${isMonitoring
               ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20'
               : 'bg-amber-500/10 border-amber-500/30 text-amber-400 hover:bg-amber-500/20'
-          }`}
+            }`}
           title={isMonitoring ? t.engineActive : t.enginePaused}
         >
           <span className="relative flex h-2 w-2">
@@ -128,9 +131,8 @@ export const Header: React.FC<HeaderProps> = ({
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
             )}
             <span
-              className={`relative inline-flex rounded-full h-2 w-2 ${
-                isMonitoring ? 'bg-emerald-500' : 'bg-amber-500'
-              }`}
+              className={`relative inline-flex rounded-full h-2 w-2 ${isMonitoring ? 'bg-emerald-500' : 'bg-amber-500'
+                }`}
             ></span>
           </span>
           <span className="hidden md:inline">
@@ -173,7 +175,7 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
 
           {langMenuOpen && (
-            <div 
+            <div
               className="absolute right-0 mt-2 w-36 bg-[#12131D]/95 backdrop-blur-xl border border-white/15 rounded-xl shadow-2xl p-1 z-50 animate-in fade-in zoom-in-95 duration-100"
               onMouseLeave={() => setLangMenuOpen(false)}
             >
@@ -184,11 +186,10 @@ export const Header: React.FC<HeaderProps> = ({
                     onLanguageChange(l.code);
                     setLangMenuOpen(false);
                   }}
-                  className={`w-full text-left px-3 py-2 rounded-lg text-xs flex items-center justify-between transition ${
-                    lang === l.code
+                  className={`w-full text-left px-3 py-2 rounded-lg text-xs flex items-center justify-between transition ${lang === l.code
                       ? 'bg-gradient-to-r from-pink-500/20 to-indigo-500/20 text-white font-bold border border-pink-500/30'
                       : 'text-slate-300 hover:bg-white/5 hover:text-white'
-                  }`}
+                    }`}
                 >
                   <span>{l.label}</span>
                   <span className="font-mono text-[10px] text-slate-400">{l.flag}</span>

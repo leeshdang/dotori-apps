@@ -57,6 +57,7 @@ import { AboutModal } from './components/AboutModal';
 
 import {
   captureDisplayMedia,
+  captureRegionNative,
   loadImageFromFile,
   readImageFromClipboard,
 } from './utils/captureEngine';
@@ -72,8 +73,8 @@ export const App: React.FC = () => {
   // Dotori Global Theme State (도토리 테마 vs Fresh white)
   type DotoriTheme = 'dotori' | 'fresh-white';
   const [theme, setTheme] = useState<DotoriTheme>(() => {
-    const saved = localStorage.getItem('dotori_theme') as DotoriTheme;
-    return saved === 'fresh-white' ? 'fresh-white' : 'dotori';
+    const saved = localStorage.getItem('dotori_theme_user') === 'dotori' ? 'dotori' : 'fresh-white';
+    return saved === 'dotori' ? 'dotori' : 'fresh-white';
   });
 
   const handleSelectTheme = (newTheme: DotoriTheme) => {
@@ -340,6 +341,21 @@ export const App: React.FC = () => {
     }
 
     const native = (window as any).dotoriNative;
+
+    // Desktop WebView2 Region Capture: show desktop crosshair pointer directly without hiding/altering app
+    if (mode === 'region' && native && typeof native.captureRegionNative === 'function') {
+      try {
+        const res = await captureRegionNative();
+        if (!res || res.cancelled) return;
+        loadNewImage(res.dataUrl, res.width, res.height, res.title || 'Region_Capture');
+        triggerToast('선택한 영역이 캡처되었습니다!');
+      } catch (err: any) {
+        console.error('Native region capture error:', err);
+        alert('영역 캡처 중 오류가 발생했습니다: ' + (err.message || err));
+      }
+      return;
+    }
+
     if (native?.hideWindow) {
       try {
         await native.hideWindow();
@@ -449,27 +465,34 @@ export const App: React.FC = () => {
     }
   };
 
-  // Quick Save Action (PNG)
-  const handleQuickSave = () => {
+  // Quick Save Action (PNG - 다른 이름으로 저장)
+  const handleQuickSave = async () => {
     const canvas = canvasRef.current?.getFinalCanvas();
     if (!canvas) return;
-    downloadCanvasImage(canvas, 'png', 1.0, imageTitle);
-    triggerToast('PNG 이미지가 저장되었습니다!');
+    const res = await downloadCanvasImage(canvas, 'png', 1.0, imageTitle);
+    if (res.success) {
+      triggerToast(res.filePath ? `저장 완료: ${res.filePath}` : '이미지가 저장되었습니다!');
+      confetti({ particleCount: 30, spread: 50 });
+    }
   };
 
   // Export as specific formats
-  const handleSaveJpg = () => {
+  const handleSaveJpg = async () => {
     const canvas = canvasRef.current?.getFinalCanvas();
     if (!canvas) return;
-    downloadCanvasImage(canvas, 'jpeg', 0.95, imageTitle);
-    triggerToast('JPG 이미지가 저장되었습니다!');
+    const res = await downloadCanvasImage(canvas, 'jpeg', 0.95, imageTitle);
+    if (res.success) {
+      triggerToast(res.filePath ? `저장 완료: ${res.filePath}` : 'JPG 이미지가 저장되었습니다!');
+    }
   };
 
-  const handleSaveWebp = () => {
+  const handleSaveWebp = async () => {
     const canvas = canvasRef.current?.getFinalCanvas();
     if (!canvas) return;
-    downloadCanvasImage(canvas, 'webp', 0.95, imageTitle);
-    triggerToast('WebP 이미지가 저장되었습니다!');
+    const res = await downloadCanvasImage(canvas, 'webp', 0.95, imageTitle);
+    if (res.success) {
+      triggerToast(res.filePath ? `저장 완료: ${res.filePath}` : 'WebP 이미지가 저장되었습니다!');
+    }
   };
 
   const handleExportPdf = () => {
@@ -831,47 +854,50 @@ export const App: React.FC = () => {
               </p>
             </div>
 
-            {/* Quick Actions Buttons in Empty State */}
-            <div className="grid grid-cols-2 gap-3 w-full pt-2">
-              <button
-                onClick={() => executeCapture('fullscreen')}
-                className="py-3 px-4 rounded-2xl bg-gradient-to-r from-pink-500 to-indigo-600 text-white font-bold text-xs shadow-lg shadow-pink-500/25 hover:opacity-95 transition flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <Camera className="w-4 h-4" />
-                <span>{t.fullScreenCapture}</span>
-              </button>
-
+            {/* Quick Actions Buttons in Empty State - AlCapture Style Direct Capture First */}
+            <div className="w-full space-y-3 pt-2">
               <button
                 onClick={() => executeCapture('region')}
-                className="py-3 px-4 rounded-2xl bg-white/10 hover:bg-white/15 text-white font-semibold text-xs border border-white/15 transition flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-pink-500 via-indigo-600 to-purple-600 hover:from-pink-600 hover:to-indigo-700 text-white font-black text-base shadow-xl shadow-pink-500/30 transition transform hover:scale-[1.02] flex items-center justify-center gap-3 cursor-pointer group"
               >
-                <Crop className="w-4 h-4 text-pink-400" />
-                <span>{t.regionCapture}</span>
+                <Crop className="w-6 h-6 text-pink-200 group-hover:rotate-12 transition" />
+                <span>새 캡처 (영역 드래그)</span>
               </button>
 
-              <button
-                onClick={async () => {
-                  const res = await readImageFromClipboard();
-                  if (res) {
-                    loadNewImage(res.dataUrl, res.width, res.height, 'Clipboard_Image');
-                    triggerToast('클립보드 이미지를 불러왔습니다!');
-                  } else {
-                    triggerToast('클립보드에 복사된 이미지가 없습니다.');
-                  }
-                }}
-                className="py-2.5 px-3 rounded-2xl bg-white/5 hover:bg-white/10 text-gray-300 text-xs font-medium border border-white/5 transition flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <Clipboard className="w-4 h-4 text-teal-400" />
-                <span>{t.pasteClipboard}</span>
-              </button>
+              <div className="grid grid-cols-3 gap-2 w-full pt-1">
+                <button
+                  onClick={() => executeCapture('fullscreen')}
+                  className="py-2.5 px-3 rounded-xl bg-white/10 hover:bg-white/15 text-white font-semibold text-xs border border-white/10 transition flex items-center justify-center gap-1.5 cursor-pointer"
+                  title={t.fullScreenCapture}
+                >
+                  <Camera className="w-3.5 h-3.5 text-pink-400" />
+                  <span>전체화면</span>
+                </button>
 
-              <button
-                onClick={() => fileInputRef.current?.click()}
-                className="py-2.5 px-3 rounded-2xl bg-white/5 hover:bg-white/10 text-gray-300 text-xs font-medium border border-white/5 transition flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <FolderOpen className="w-4 h-4 text-amber-400" />
-                <span>{t.openImageFile}</span>
-              </button>
+                <button
+                  onClick={async () => {
+                    const res = await readImageFromClipboard();
+                    if (res) {
+                      loadNewImage(res.dataUrl, res.width, res.height, 'Clipboard_Image');
+                      triggerToast('클립보드 이미지를 불러왔습니다!');
+                    } else {
+                      triggerToast('클립보드에 복사된 이미지가 없습니다.');
+                    }
+                  }}
+                  className="py-2.5 px-3 rounded-xl bg-white/5 hover:bg-white/10 text-gray-300 text-xs font-medium border border-white/5 transition flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Clipboard className="w-3.5 h-3.5 text-teal-400" />
+                  <span>붙여넣기</span>
+                </button>
+
+                <button
+                  onClick={() => fileInputRef.current?.click()}
+                  className="py-2.5 px-3 rounded-xl bg-white/5 hover:bg-white/10 text-gray-300 text-xs font-medium border border-white/5 transition flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <FolderOpen className="w-3.5 h-3.5 text-amber-400" />
+                  <span>열기</span>
+                </button>
+              </div>
             </div>
 
             <div className="pt-2 text-[11px] text-gray-500 flex items-center gap-2">

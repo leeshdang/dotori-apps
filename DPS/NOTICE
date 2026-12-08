@@ -1,0 +1,73 @@
+Dotori Tools - Dotori PDF Studio (DPF)
+Copyright 2026 Dotori Tools Family (leeshdang@gmail.com)
+
+This product includes software developed at Dotori Tools.
+Licensed under the Apache License, Version 2.0 (the "License").
+
+Trademark Notice:
+All third-party product names, file formats, and trademarks mentioned in
+compatible format descriptions (such as PDF, DOCX, XLSX, PPTX, HWPX, EPUB,
+Microsoft Word/Excel/PowerPoint, Hancom Office, Google Drive, OneDrive,
+Dropbox, Naver MYBOX) belong to their respective owners and are used strictly
+for descriptive compatibility purposes. Dotori PDF Studio is not affiliated
+with, endorsed by, or sponsored by any of those third parties.
+
+================================================================================
+Third-Party Open Source Components & License Notices:
+================================================================================
+
+1. pdf-lib (v1.17.1)
+   - Copyright (c) 2019 Andrew Dillon
+   - License: MIT License (https://github.com/Hopding/pdf-lib)
+
+2. PDF.js / pdfjs-dist (v4.10.38)
+   - Copyright 2026 Mozilla Foundation
+   - License: Apache License, Version 2.0 (https://github.com/mozilla/pdf.js)
+
+3. JSZip (v3.10.2)
+   - Copyright (c) 2009-2016 Stuart Knightley, David Duponchel, Franz Buchinger, António Afonso
+   - License: MIT License (Dual-licensed under MIT or GPL-3.0-or-later; used under MIT)
+   - Source: https://github.com/Stuk/jszip
+
+4. docx (v9.15.4) & fflate (v0.8.3) & nanoid (v3.3.20)
+   - docx: Copyright (c) 2016 Dolan — MIT License (https://github.com/dolanmiu/docx)
+   - fflate: Copyright (c) 2026 Arjun Barrett — MIT License (https://101arrowz.github.io/fflate)
+   - nanoid: Copyright 2017 Andrey Sitnik — MIT License
+
+5. SheetJS Community Edition / xlsx (v0.18.5)
+   - Includes: xlsx, adler-32, cfb, crc-32, codepage, ssf, frac, wmf, word
+   - Copyright (C) 2012-present SheetJS LLC
+   - License: Apache License, Version 2.0 (https://github.com/SheetJS/sheetjs)
+
+6. Tesseract.js (v7.0.0) & tesseract.js-core (v7.0.0)
+   - Includes Tesseract OCR / WASM core, idb-keyval, wasm-feature-detect
+   - Copyright (c) Tesseract.js Contributors / Tesseract OCR Authors
+   - License: Apache License, Version 2.0 (https://github.com/naptha/tesseract.js)
+   - Additional runtime dependencies:
+     * bmp-js (v0.1.0): Copyright (c) 2014 @丝刀口 — MIT License
+     * zlibjs (v0.3.1): Copyright (c) 2012 imaya — MIT License
+     * is-url (v1.2.4), node-fetch (v2.7.0), regenerator-runtime (v0.13.11) — MIT License
+
+7. @pdfsmaller/pdf-encrypt-lite (v1.2.0)
+   - Copyright (c) 2025 PDFSmaller.com (https://pdfsmaller.com)
+   - License: MIT License (https://github.com/smither777/pdfsmaller-pdfencryptlite)
+
+8. React & React DOM & scheduler (v19.x)
+   - Copyright (c) Meta Platforms, Inc. and affiliates.
+   - License: MIT License (https://github.com/facebook/react)
+
+9. Lucide Icons / lucide-react (v0.475.0)
+   - Copyright (c) Lucide Project
+   - License: ISC License (https://github.com/lucide-icons/lucide)
+
+10. canvas-confetti (v1.9.4)
+    - Copyright (c) Kiril Vatev
+    - License: ISC License (https://github.com/catdad/canvas-confetti)
+
+11. pako (v1.0.11)
+    - Copyright (C) 2014-2026 Vitaly Puzrin and Andrei Tuputcyn
+    - License: MIT and Zlib License (https://github.com/nodeca/pako)
+
+12. tslib (v2.9.1)
+    - Copyright (c) Microsoft Corporation.
+    - License: 0BSD License (Zero-Clause BSD)

@@ -1,12 +1,28 @@
-Dotori Tools - DZP
+Dotori Tools - DZP (Dotori Zip)
 Copyright 2026 Dotori Tools Family
 
 This product includes software developed at Dotori Tools.
 Licensed under the Apache License, Version 2.0 (the "License").
 
 Third-Party Components & License Notices:
-1. 7-Zip (7z.exe, 7z.dll)
+
+1. 7-Zip (7z.exe, 7z.dll) — Unmodified binaries invoked as external process
    - Copyright (C) 1999-2026 Igor Pavlov
-   - License: GNU Lesser General Public License (LGPL) v2.1 or later, with unRAR license restriction
+   - Source & Official Site: https://www.7-zip.org/
+   - Main License: GNU Lesser General Public License (LGPL) v2.1 or later
+   - Included components inside 7z.dll:
+     * unRAR license restriction (Copyright (C) Alexander Roshal):
+       The unRAR sources cannot be used to re-create the proprietary RAR compression algorithm.
+     * BSD 3-clause License: LZFSE decompression (Copyright (C) 2015-2016 Apple Inc.)
+       and ZSTD decompression (Copyright (C) Facebook, Inc.; Copyright (C) 2023-2026 Igor Pavlov)
+     * BSD 2-clause License: XXH64 (Copyright (C) 2012-2021 Yann Collet; Copyright (C) 2023-2026 Igor Pavlov)
    - Full License Text: Available in bin/7z-License.txt
-   - The unRAR component cannot be used to re-create the proprietary RAR compression algorithm.
+
+2. Frontend & UI Libraries
+   - React / React DOM (MIT License, Meta Platforms, Inc.)
+   - Lucide React (ISC License)
+   - Tailwind CSS (MIT License)
+   - canvas-confetti (ISC License)
+
+3. Runtime Host
+   - Microsoft Edge WebView2 SDK (Microsoft Software License Terms)

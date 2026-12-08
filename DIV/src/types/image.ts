@@ -36,6 +36,12 @@ export interface ExifMetadata {
   };
 }
 
+export interface FolderItem {
+  name: string;
+  path: string;
+  isParent?: boolean;
+}
+
 export interface ImageItem {
   id: string;
   name: string;
@@ -48,6 +54,7 @@ export interface ImageItem {
   lastModified?: number;
   exif?: ExifMetadata;
   category?: string;
+  folderPath?: string;
 }
 
 export interface FilterSettings {

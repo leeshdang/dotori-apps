@@ -8,7 +8,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   selectExtractDir: (defaultPath) => ipcRenderer.invoke('dialog:select-extract-dir', defaultPath),
 
   // Archive operations
-  listArchive: (archivePath) => ipcRenderer.invoke('archive:list', archivePath),
+  listArchive: (archivePath, password) => ipcRenderer.invoke('archive:list', archivePath, password),
   compress: (options) => ipcRenderer.invoke('archive:compress', options),
   extract: (options) => ipcRenderer.invoke('archive:extract', options),
   testArchive: (archivePath, password) => ipcRenderer.invoke('archive:test', archivePath, password),

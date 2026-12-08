@@ -1,0 +1,6 @@
+{
+  "name": "AudioCatcher",
+  "description": "Recognize and save currently playing music using your microphone.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

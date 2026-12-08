@@ -1,14 +1,35 @@
 {
-  "name": "react-example",
+  "name": "dotori-image-viewer",
+  "productName": "Dotori Image Viewer",
+  "description": "DIV - Dotori Image Viewer Ultra-fast Fluent Image Viewer",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite --port=3000 --host=0.0.0.0",
+    "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "build:win": "npm run build && node scripts/build_win_webview2.cjs",
+    "dist:win": "npm run build && node scripts/build_win_webview2.cjs",
+    "dist": "npm run build && node scripts/build_win_webview2.cjs",
+    "release": "npm run build && node scripts/build_win_webview2.cjs"
+  },
+  "build": {
+    "appId": "com.dotori.imageviewer",
+    "productName": "Dotori Image Viewer",
+    "directories": {
+      "output": "release"
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "artifactName": "Dotori-ImageViewer-win-x64.exe"
+    },
+    "beforePack": "scripts/electron_builder_guard.cjs"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
