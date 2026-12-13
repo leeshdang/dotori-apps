@@ -1,0 +1,90 @@
+{
+  "name": "dotori-all-note",
+  "private": true,
+  "version": "1.0.0",
+  "description": "DAN - Dotori All Note: Clean-room HWPX/HWP/Markdown/Document Editor",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "build:win": "npm run build && node scripts/build_win_webview2.cjs",
+    "dist:win": "npm run build && node scripts/build_win_webview2.cjs",
+    "dist": "npm run build && node scripts/build_win_webview2.cjs",
+    "pack": "npm run build && node scripts/build_win_webview2.cjs",
+    "release": "npm run build && node scripts/build_win_webview2.cjs"
+  },
+  "build": {
+    "appId": "com.dotori.allnote",
+    "productName": "Dotori All Note",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "public/icon.png",
+      "build/icon.ico",
+      "LICENSE",
+      "NOTICE"
+    ],
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "icon": "public/icon.png",
+      "category": "Office"
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerLanguages": [
+        "ko_KR",
+        "en_US",
+        "ja_JP",
+        "zh_CN"
+      ],
+      "artifactName": "Dotori-AllNote-win-x64.exe",
+      "multiLanguageInstaller": true,
+      "displayLanguageSelector": true
+    },
+    "portable": {
+      "artifactName": "Dotori-AllNote-portable.zip"
+    },
+    "beforeBuild": "scripts/electron_builder_guard.cjs",
+    "beforePack": "scripts/electron_builder_guard.cjs"
+  },
+  "dependencies": {
+    "fast-xml-parser": "^4.5.3",
+    "jszip": "^3.10.1",
+    "lucide-react": "^0.475.0",
+    "pako": "^2.1.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.0.9",
+    "@types/node": "^22.13.5",
+    "@types/pako": "^2.0.3",
+    "@types/react": "^19.0.10",
+    "@types/react-dom": "^19.0.4",
+    "@vitejs/plugin-react": "^4.3.4",
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.12",
+    "jsdom": "^26.0.0",
+    "tailwindcss": "^4.0.9",
+    "typescript": "^5.7.3",
+    "vite": "^6.2.0",
+    "vitest": "^3.0.0"
+  }
+}

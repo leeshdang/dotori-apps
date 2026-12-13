@@ -5,7 +5,7 @@
 
 ---
 
-## 📦 포함된 오픈소스 애플리케이션 목록 (9종)
+## 📦 포함된 오픈소스 애플리케이션 목록 (10종)
 
 | 앱 ID | 앱 이름 | 플랫폼 / 기술 스택 | 주요 기능 | 폴더 경로 |
 | :---: | :--- | :--- | :--- | :--- |
@@ -18,12 +18,13 @@
 | **DCB** | **Dotori Clip Board** | React + Vite + WebView2 | 복사 이력 보관, 코드 스니펫 금고 및 원클릭 텍스트 변환기 | [`/DCB`](./DCB) |
 | **DCT** | **Dotori Capture** | React + Vite + WebView2 / Android | 고정밀 화면 캡처, 원클릭 클립보드 복사 및 주석/모자이크 에디터 | [`/DCT`](./DCT) |
 | **DPS** | **Dotori PDF Studio** | React + Vite + WebView2 / Web | 서버 전송 없는 100% 로컬 오프라인 PDF 병합·분할·변환 스튜디오 | [`/DPS`](./DPS) |
+| **DAN** | **Dotori All Note** | React + Vite + WebView2 / Linux / Web | HWP(5.0)·HWPX·Markdown·HTML·TXT 통합 편집·저장, 다중 탭, 100% 로컬 클린룸 문서 에디터 | [`/DAN`](./DAN) |
 
 ---
 
 ## 🛠️ 앱별 빌드 방법 요약 (Build Instructions)
 
-### 1) Web / WebView2 기반 앱 (DMP, D4kD, DSR, DZP, DVE, DCB, DCT, DPS)
+### 1) Web / WebView2 기반 앱 (DMP, D4kD, DSR, DZP, DVE, DCB, DCT, DPS, DAN)
 * **환경**: Node.js 18+, npm
 * **설치**: 각 폴더로 이동 후 `npm install`
 * **개발 실행**: `npm run dev`
